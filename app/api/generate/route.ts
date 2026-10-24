@@ -23,6 +23,10 @@ export const maxDuration = 30;
 const json = (status: number, body: Record<string, unknown>) => NextResponse.json(body, { status });
 
 export async function POST(request: NextRequest) {
+  // Cross-site forms can't send application/json without a CORS preflight, so
+  // this blocks CSRF even if a browser ignores SameSite cookies.
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))
+    return json(415, { error: "unsupported", message: "Send the brief as JSON." });
   const parsed = generateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success)
     return json(400, {

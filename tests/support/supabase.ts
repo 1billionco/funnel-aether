@@ -72,12 +72,19 @@ export async function createInvite(
   return code;
 }
 
+type CreateOrgArgs = Omit<Database["public"]["Functions"]["create_organization"]["Args"], "p_user">;
+
+/** Calls create_organization the way the server does: service role, for a verified user. */
+export function createOrgAs(user: { id: string }, args: CreateOrgArgs) {
+  return serviceClient().rpc("create_organization", { p_user: user.id, ...args });
+}
+
 /** Signs up a user and creates their org via the real RPC (with a fresh invite). */
 export async function createUserWithOrg(tag: string, market: "UK" | "NG" = "UK") {
   await raiseOrgCap();
   const user = await createUser(tag);
   const code = await createInvite();
-  const { data: org, error } = await user.client.rpc("create_organization", {
+  const { data: org, error } = await createOrgAs(user, {
     p_name: `${tag} business`,
     p_market: market,
     p_invite_code: code,

@@ -81,3 +81,9 @@
 - Local stack mirrors production auth URLs (site URL and redirect list on port 3100) so e2e tests read real emails from Mailpit.
 
 **Tests:** unit 129 · db 48 · e2e 39 + 2 viewport skips (adds email link sign-in and link in another browser).
+
+## Security audit (after M3)
+
+See `docs/SECURITY_AUDIT.md`. Fixed: invite-code guessing through the Data API, brand summary bypassing the kill switch and budget, an open-redirect edge case, a JSON-only check on `/api/generate`, and anon access to brand RPCs. New migration `20261025000100_security_hardening.sql` (must be applied to prod).
+
+**Tests:** unit 133 · db 51 · e2e 39 + 2 viewport skips.

@@ -26,6 +26,12 @@ Each milestone adds items here. Full launch steps are completed in M9.
 - [ ] **Resend:** verify the sending domain (e.g. `mail.funnelaether.com`); check the current free-tier daily and monthly send limits.
 - [ ] **Paystack:** confirm live-account eligibility (registered business in a Paystack country, with a local bank account) before M7 goes live.
 
+## Security (from the audit)
+
+- [ ] Apply migration `20261025000100_security_hardening.sql` to prod.
+- [ ] Two-factor authentication on GitHub, Netlify, Supabase, Google and Anthropic.
+- [ ] Supabase Auth: minimum password length 8; leaked-password protection on Pro.
+
 ## Legal and compliance (business admin, not built)
 
 - [ ] Pay the ICO data protection fee before processing real users' data.

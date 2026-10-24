@@ -148,3 +148,7 @@ Approve and reject happen immediately, so nothing is lost if the tab closes. The
 ## D-033 · Auth redirects use the public host, not `request.url` (post-M3 fix)
 
 On Netlify (and under `next start`), `request.url` in a Route Handler can carry an internal or deploy-specific host. The email-link callback set the session cookie on the public host, then redirected to that other host, so people landed back on sign-in. Redirects now use `requestOrigin()` (x-forwarded-host, then Host). If a link is opened in a different browser from the one that asked for it (no PKCE verifier cookie), Supabase has still confirmed the email, so the callback says so and asks the visitor to sign in. The `token_hash` email template is optional: it makes links work across browsers and devices too.
+
+## D-034 · Invite checks and org creation are service-role only (security audit)
+
+Invite codes are chosen by people, so they can be guessed. Database functions callable with the public anon key can't be rate-limited per caller (a failed call rolls back any counter), so `check_invite_code` and `create_organization(p_user, …)` are now service-role only, called by the server after per-IP and per-user token buckets. AI calls that aren't charged as credits (brand summary) go through `ai_spend_gate` and `record_ai_spend`, so the kill switch and global budget cover every model call. Full findings are in `docs/SECURITY_AUDIT.md`.

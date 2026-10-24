@@ -5,6 +5,7 @@ import { withOrg } from "@/lib/db/with-org";
 import {
   anonClient,
   createInvite,
+  createOrgAs,
   createUser,
   createUserWithOrg,
   serviceClient,
@@ -123,10 +124,34 @@ describe("row level security: cross-tenant isolation", () => {
   });
 });
 
+describe("invite codes can't be guessed through the Data API", () => {
+  it("anon and signed-in users cannot check codes directly", async () => {
+    const code = await createInvite();
+    const u = await createUser("probe");
+    for (const client of [anonClient(), u.client]) {
+      const { error } = await client.rpc("check_invite_code", { p_code: code });
+      expect(error?.message).toMatch(/permission denied/);
+    }
+    const { data } = await serviceClient().rpc("check_invite_code", { p_code: code });
+    expect(data).toBe(true);
+  });
+
+  it("signed-in users cannot call create_organization directly", async () => {
+    const u = await createUser("direct");
+    const { error } = await u.client.rpc("create_organization", {
+      p_user: u.id,
+      p_name: "Direct",
+      p_market: "UK",
+      p_invite_code: await createInvite(),
+    });
+    expect(error?.message).toMatch(/permission denied/);
+  });
+});
+
 describe("invite gating (create_organization)", () => {
   it("requires an invite code in invite mode", async () => {
     const u = await createUser("noinvite");
-    const { error } = await u.client.rpc("create_organization", {
+    const { error } = await createOrgAs(u, {
       p_name: "No invite",
       p_market: "UK",
     });
@@ -139,7 +164,7 @@ describe("invite gating (create_organization)", () => {
     const first = await createUser("firstuse");
     expect(
       (
-        await first.client.rpc("create_organization", {
+        await createOrgAs(first, {
           p_name: "First",
           p_market: "UK",
           p_invite_code: used,
@@ -155,7 +180,7 @@ describe("invite gating (create_organization)", () => {
       [expired, "invite_invalid"],
       [ngOnly, "invite_wrong_market"],
     ] as const) {
-      const { error } = await u.client.rpc("create_organization", {
+      const { error } = await createOrgAs(u, {
         p_name: "Bad",
         p_market: "UK",
         p_invite_code: code,
@@ -167,7 +192,7 @@ describe("invite gating (create_organization)", () => {
   it("redeems a code once and records the redemption", async () => {
     const code = await createInvite({ maxUses: 2 });
     const u = await createUser("redeem");
-    const { data: org, error } = await u.client.rpc("create_organization", {
+    const { data: org, error } = await createOrgAs(u, {
       p_name: "Redeemer",
       p_market: "NG",
       p_invite_code: code.toLowerCase(),
@@ -187,7 +212,7 @@ describe("invite gating (create_organization)", () => {
   });
 
   it("allows one owned org per user", async () => {
-    const { error } = await a.client.rpc("create_organization", {
+    const { error } = await createOrgAs(a, {
       p_name: "Second",
       p_market: "UK",
       p_invite_code: await createInvite(),
@@ -201,7 +226,7 @@ describe("invite gating (create_organization)", () => {
     const closed = await createUser("closed");
     expect(
       (
-        await closed.client.rpc("create_organization", {
+        await createOrgAs(closed, {
           p_name: "Closed",
           p_market: "UK",
           p_invite_code: await createInvite(),
@@ -212,15 +237,13 @@ describe("invite gating (create_organization)", () => {
     await svc.from("app_settings").update({ signup_mode: "open" }).eq("id", true);
     await svc.from("app_settings").update({ max_orgs: 1_000_000 }).eq("id", true);
     const open = await createUser("open");
-    expect(
-      (await open.client.rpc("create_organization", { p_name: "Open", p_market: "UK" })).error,
-    ).toBeNull();
+    expect((await createOrgAs(open, { p_name: "Open", p_market: "UK" })).error).toBeNull();
     await svc.from("app_settings").update({ signup_mode: "invite" }).eq("id", true);
   });
 
   it("generates a URL-safe, non-reserved slug", async () => {
     const u = await createUser("slug");
-    const { data: org } = await u.client.rpc("create_organization", {
+    const { data: org } = await createOrgAs(u, {
       p_name: "Admin",
       p_market: "UK",
       p_invite_code: await createInvite(),

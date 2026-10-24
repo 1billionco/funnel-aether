@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { friendlyError } from "@/lib/auth/errors";
@@ -10,6 +10,8 @@ import { ensureCreditGrant } from "@/lib/credits/ledger";
 import { createSupabaseServiceClient } from "@/lib/db/service";
 import { setLiteDefaultIfUnset } from "@/lib/lite-mode.server";
 import { fieldErrors, type FieldErrors } from "@/lib/validation/auth";
+import { rateLimit } from "@/lib/security/rate-limit";
+import { clientIp, hashIp } from "@/lib/security/request";
 import { createOrgSchema } from "@/lib/validation/org";
 
 export interface CreateOrgState {
@@ -35,7 +37,19 @@ export async function createOrganization(
     .toUpperCase();
   const inviteCode = formCode || cookieStore.get(INVITE_COOKIE)?.value;
 
-  const { data: org, error } = await db.rpc("create_organization", {
+  // Service role only (D-034): the per-IP and per-user limits below stop
+  // anyone guessing invite codes, which they could do against a public RPC.
+  const svc = createSupabaseServiceClient();
+  if (!svc) return { message: friendlyError("not_configured") };
+  const ipKey = hashIp(clientIp(await headers()));
+  if (
+    !(await rateLimit("inviteCheckByIp", ipKey, svc)) ||
+    !(await rateLimit("inviteCheckByUser", user.id, svc))
+  )
+    return { message: friendlyError("rate_limited") };
+
+  const { data: org, error } = await svc.rpc("create_organization", {
+    p_user: user.id,
     p_name: parsed.data.name,
     p_market: parsed.data.market,
     p_invite_code: inviteCode,
@@ -55,8 +69,7 @@ export async function createOrganization(
   if (brandError) console.error("[onboarding] brand insert failed", brandError.message);
 
   // First month's credit allowance (spec §5).
-  const svc = createSupabaseServiceClient();
-  if (svc) await ensureCreditGrant(svc, org);
+  await ensureCreditGrant(svc, org);
 
   await db
     .from("profiles")

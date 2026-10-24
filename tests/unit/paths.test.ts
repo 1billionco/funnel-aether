@@ -30,5 +30,9 @@ describe("safeNextPath", () => {
     null,
     undefined,
     "javascript:alert(1)",
+    "/\t/evil.test",
+    "/\n/evil.test",
+    "/%09/evil.test".replace("%09", "\t"),
+    "/a\\b",
   ])("rejects %s", (p) => expect(safeNextPath(p, "/home")).toBe("/home"));
 });

@@ -12,7 +12,7 @@ import {
 import type { ServiceSupabase } from "@/lib/db/service";
 import { prepareGeneration, runGeneration } from "@/lib/generation/core";
 
-import { createUserWithOrg, serviceClient } from "../support/supabase";
+import { anonClient, createUserWithOrg, serviceClient } from "../support/supabase";
 
 type Tenant = Awaited<ReturnType<typeof createUserWithOrg>>;
 let db: ServiceSupabase;
@@ -150,6 +150,33 @@ describe("credit ledger", () => {
       costUsd: 0,
     });
     expect(r).toMatchObject({ ok: false, reason: "ai_paused" });
+  });
+
+  it("uncharged AI calls respect the kill switch and budget, and count towards it", async () => {
+    const gate = async () =>
+      (await db.rpc("ai_spend_gate", { p_est_cost_usd: 0.05 })).data as string | null;
+    await db.from("app_settings").update({ ai_daily_budget_usd: 10_000 }).eq("id", true);
+    expect(await gate()).toBeNull();
+    await db.from("app_settings").update({ ai_kill_switch: true }).eq("id", true);
+    expect(await gate()).toBe("ai_paused");
+    await db
+      .from("app_settings")
+      .update({ ai_kill_switch: false, ai_daily_budget_usd: 0 })
+      .eq("id", true);
+    expect(await gate()).toBe("budget_exceeded");
+
+    const day = new Date().toISOString().slice(0, 10);
+    const actual = async () =>
+      Number(
+        (await db.from("ai_daily_spend").select("actual_usd").eq("day", day).maybeSingle()).data
+          ?.actual_usd ?? 0,
+      );
+    const before = await actual();
+    await db.rpc("record_ai_spend", { p_cost_usd: 0.0123 });
+    expect(await actual()).toBeCloseTo(before + 0.0123, 6);
+
+    const { error } = await anonClient().rpc("ai_spend_gate", { p_est_cost_usd: 0 });
+    expect(error?.message).toMatch(/permission denied/);
   });
 
   it("the global daily budget holds under concurrent requests", async () => {

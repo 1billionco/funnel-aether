@@ -318,6 +318,10 @@ export async function retryDocument(slug: string, documentId: string): Promise<A
 
 // ---------------------------------------------------------------- brand summary
 
+const SUMMARY_DAILY_LIMIT = 10;
+/** Generous upper bound for one fast-model summary, used only for the budget check. */
+const SUMMARY_EST_COST_USD = 0.05;
+
 /**
  * AI drafts a brand summary; the owner edits and approves it. Onboarding
  * summaries are logged in usage_events but not charged as credits
@@ -331,6 +335,30 @@ export async function generateBrandSummary(
     const { svc, org, user, db } = await editorContext(slug);
     if (!(await rateLimit("generateByUser", user.id, svc)))
       return { ok: false, message: "Please wait a moment before trying again." };
+    // Not charged as credits (D-023), so cap it per business and respect the
+    // kill switch and global daily budget like every other AI call (D-034).
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    // usage_events.org_id is nullable, so it isn't a withOrg table; scoped explicitly.
+    const { count } = await svc
+      .from("usage_events")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id)
+      .eq("feature", "brand_summary")
+      .gte("created_at", since);
+    if ((count ?? 0) >= SUMMARY_DAILY_LIMIT)
+      return {
+        ok: false,
+        message: "You've drafted several summaries today. Edit the last one or try tomorrow.",
+      };
+    const { data: gate } = await svc.rpc("ai_spend_gate", { p_est_cost_usd: SUMMARY_EST_COST_USD });
+    if (gate)
+      return {
+        ok: false,
+        message:
+          gate === "ai_paused"
+            ? "AI drafting is paused for now. You can write your own summary below."
+            : "We've reached today's AI limit. You can write your own summary below, or try tomorrow.",
+      };
     const { data: brand } = await db
       .from("brands")
       .select("*")
@@ -356,7 +384,7 @@ export async function generateBrandSummary(
     });
     const started = Date.now();
     const result = await provider.complete({ ...req, signal: AbortSignal.timeout(20_000) });
-    await recordUsage(svc, {
+    const cost = await recordUsage(svc, {
       orgId: org.id,
       userId: user.id,
       feature: "brand_summary",
@@ -368,6 +396,7 @@ export async function generateBrandSummary(
       routerReason: "onboarding_fast",
       refId: brandId,
     });
+    if (cost > 0) await svc.rpc("record_ai_spend", { p_cost_usd: cost });
     if (result.stopReason === "refusal" || !result.text.trim()) {
       return {
         ok: false,

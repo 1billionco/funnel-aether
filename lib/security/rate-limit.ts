@@ -5,6 +5,7 @@ export const RATE_LIMITS = {
   authByIp: { capacity: 10, perSecond: 10 / 600 }, // 10 per 10 min
   authByEmail: { capacity: 5, perSecond: 5 / 900 }, // 5 per 15 min
   inviteCheckByIp: { capacity: 20, perSecond: 20 / 600 },
+  inviteCheckByUser: { capacity: 10, perSecond: 10 / 600 },
   generateByUser: { capacity: 10, perSecond: 10 / 60 }, // burst 10, 1 per 6s
   formSubmitByIp: { capacity: 5, perSecond: 5 / 60 },
   urlFetchByUser: { capacity: 5, perSecond: 5 / 300 },

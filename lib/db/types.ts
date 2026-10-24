@@ -1110,6 +1110,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      ai_spend_gate: { Args: { p_est_cost_usd: number }; Returns: string };
       brand_centroid: { Args: { p_brand: string; p_model: string }; Returns: string };
       brand_document_stats: {
         Args: { p_brand: string };
@@ -1127,6 +1128,7 @@ export type Database = {
           p_market: Database["public"]["Enums"]["market"];
           p_name: string;
           p_timezone?: string;
+          p_user: string;
         };
         Returns: {
           business_address: string | null;
@@ -1177,6 +1179,7 @@ export type Database = {
         Args: { p_capacity: number; p_cost?: number; p_key: string; p_refill_per_second: number };
         Returns: boolean;
       };
+      record_ai_spend: { Args: { p_cost_usd: number }; Returns: undefined };
       refund_generation: {
         Args: { p_actual_cost_usd?: number; p_reservation: string };
         Returns: number;

@@ -9,6 +9,7 @@ import { requestOrigin } from "@/lib/auth/origin";
 import { afterSignIn } from "@/lib/auth/post-sign-in";
 import { safeNextPath } from "@/lib/auth/safe-next";
 import { createSupabaseServerClient } from "@/lib/db/server";
+import { createSupabaseServiceClient } from "@/lib/db/service";
 import { parseEnv } from "@/lib/env";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { clientIp, hashIp } from "@/lib/security/request";
@@ -49,7 +50,12 @@ async function checkAndStoreInvite(
   if (mode === "closed") return friendlyError("signups_closed");
   if (mode === "invite") {
     if (!code) return friendlyError("invite_required");
-    const { data: valid } = await db.rpc("check_invite_code", { p_code: code });
+    // Service role only (D-034); allowAuthAttempt has already rate-limited this IP.
+    const svc = createSupabaseServiceClient();
+    if (!svc) return friendlyError("not_configured");
+    if (!(await rateLimit("inviteCheckByIp", hashIp(clientIp(await headers())), svc)))
+      return friendlyError("rate_limited");
+    const { data: valid } = await svc.rpc("check_invite_code", { p_code: code });
     if (!valid) return friendlyError("invite_invalid");
   }
   if (code) (await cookies()).set(INVITE_COOKIE, code, INVITE_COOKIE_OPTIONS);
