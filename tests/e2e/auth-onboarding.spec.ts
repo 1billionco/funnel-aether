@@ -155,6 +155,18 @@ test.describe("access control", () => {
 });
 
 test.describe("app shell", () => {
+  test("signing out from the account menu ends the session", async ({ page }) => {
+    const t = await onboardedTenant("signout");
+    await signInWithPassword(page, t.email);
+    await page.goto(`/${t.org.slug}/today`);
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/sign-in/);
+    // The session is really gone: app pages send you back to sign-in.
+    await page.goto(`/${t.org.slug}/today`);
+    await expect(page).toHaveURL(/\/sign-in\?next=/);
+  });
+
   test("shows the navigation and saves the brand", async ({ page, isMobile }) => {
     const t = await onboardedTenant("shell");
     await signInWithPassword(page, t.email);

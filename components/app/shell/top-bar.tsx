@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { Check, ChevronsUpDown, LogOut, Plus, Settings } from "lucide-react";
+import { Check, ChevronsUpDown, Plus, Settings } from "lucide-react";
 
-import { signOut } from "@/app/(auth)/actions";
 import { Wordmark } from "@/components/app/wordmark";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +11,7 @@ import {
 } from "@/components/ui/primitives";
 
 import { FeedbackButton } from "./feedback-button";
+import { SignOutItem } from "./sign-out-item";
 
 export function TopBar({
   slug,
@@ -75,13 +75,7 @@ export function TopBar({
                 <Settings className="size-4" /> Settings
               </Link>
             </DropdownMenuItem>
-            <form action={signOut}>
-              <DropdownMenuItem asChild>
-                <button type="submit" className="w-full">
-                  <LogOut className="size-4" /> Sign out
-                </button>
-              </DropdownMenuItem>
-            </form>
+            <SignOutItem />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
