@@ -29,3 +29,17 @@ export function longDate(timeZone: string, now = new Date()) {
 export function formatCredits(millicredits: number) {
   return (Math.floor(millicredits / 100) / 10).toFixed(1);
 }
+
+/** "just now", "5 min ago", "3 hours ago", "2 days ago", then a short date. */
+export function relativeTime(date: string | Date, now = new Date()) {
+  const d = typeof date === "string" ? new Date(date) : date;
+  const s = Math.round((now.getTime() - d.getTime()) / 1000);
+  if (s < 60) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
+  const days = Math.round(h / 24);
+  if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(d);
+}

@@ -13,6 +13,9 @@ import { coreLoop } from "@/lib/core-loop";
 import { limit } from "@/lib/credits/plans";
 import { greeting, longDate } from "@/lib/format";
 import { getCoreLoopInput } from "@/lib/today-data";
+import { recentHotLeads } from "@/lib/leads/queries";
+import { relativeTime } from "@/lib/format";
+import { BandChip } from "@/components/leads/band-chip";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -23,7 +26,8 @@ export default async function TodayPage({ params }: PageProps<"/[org]/today">) {
 
   const brand = await getPrimaryBrand(db, org.id);
   const input = await getCoreLoopInput(db, org.id, brand);
-  const loop = coreLoop(input, { lead: false, campaign: false });
+  const loop = coreLoop(input, { campaign: false });
+  const hot = await recentHotLeads(db, org.id);
   const firstName = ((user.user_metadata?.full_name as string | undefined) ?? "").split(" ")[0];
 
   return (
@@ -97,9 +101,42 @@ export default async function TodayPage({ params }: PageProps<"/[org]/today">) {
             <h2 id="leads-title" className="mb-3 font-medium">
               New hot leads
             </h2>
-            <StateBlock icon={<Users />} title="No leads yet">
-              Once your lead form is live, people who fill it in show up here with a score.
-            </StateBlock>
+            {hot.length ? (
+              <ul className="flex flex-col gap-2">
+                {hot.map((l) => (
+                  <li key={l.id}>
+                    <Link
+                      href={`/${slug}/leads/${l.id}`}
+                      className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 hover:border-primary/40"
+                    >
+                      <span>
+                        <span className="font-medium">{l.name || l.email || l.phone}</span>
+                        <span className="block text-sm text-muted">
+                          {relativeTime(l.created_at)}
+                        </span>
+                      </span>
+                      <BandChip band={l.score_band} score={l.score} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <StateBlock
+                icon={<Users />}
+                title={input.leads ? "No hot leads this week" : "No leads yet"}
+                action={
+                  input.leads ? null : (
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/${slug}/leads/forms/new`}>Create a lead form</Link>
+                    </Button>
+                  )
+                }
+              >
+                {input.leads
+                  ? "New people who are ready to talk show up here."
+                  : "Once your lead form is live, people who fill it in show up here with a score."}
+              </StateBlock>
+            )}
           </section>
 
           <section
@@ -109,11 +146,7 @@ export default async function TodayPage({ params }: PageProps<"/[org]/today">) {
             <h2 id="week-title" className="font-medium">
               This week
             </h2>
-            <p className="mt-2 text-muted">
-              {input.approvedThisWeek > 0
-                ? `You approved ${input.approvedThisWeek} draft${input.approvedThisWeek === 1 ? "" : "s"}${input.postedThisWeek ? ` and posted ${input.postedThisWeek}` : ""}.`
-                : "Nothing approved yet this week. Your first approved draft will show here."}
-            </p>
+            <p className="mt-2 text-muted">{weekSentence(input)}</p>
           </section>
         </div>
 
@@ -131,4 +164,28 @@ export default async function TodayPage({ params }: PageProps<"/[org]/today">) {
       </div>
     </div>
   );
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** "You approved 4 drafts, posted 2 and captured 7 leads; 2 are hot." (spec §7.4 #1) */
+function weekSentence(i: {
+  approvedThisWeek: number;
+  postedThisWeek: number;
+  leadsThisWeek: number;
+  hotThisWeek: number;
+}) {
+  const parts = [
+    i.approvedThisWeek ? `approved ${plural(i.approvedThisWeek, "draft")}` : null,
+    i.postedThisWeek ? `posted ${i.postedThisWeek}` : null,
+    i.leadsThisWeek ? `captured ${plural(i.leadsThisWeek, "lead")}` : null,
+  ].filter(Boolean) as string[];
+  if (!parts.length)
+    return "Nothing yet this week. Your approved drafts and new leads will show here.";
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
+  const hot =
+    i.leadsThisWeek && i.hotThisWeek
+      ? `; ${i.hotThisWeek} ${i.hotThisWeek === 1 ? "is" : "are"} hot`
+      : "";
+  return `This week you ${list}${hot}.`;
 }

@@ -152,3 +152,35 @@ On Netlify (and under `next start`), `request.url` in a Route Handler can carry 
 ## D-034 · Invite checks and org creation are service-role only (security audit)
 
 Invite codes are chosen by people, so they can be guessed. Database functions callable with the public anon key can't be rate-limited per caller (a failed call rolls back any counter), so `check_invite_code` and `create_organization(p_user, …)` are now service-role only, called by the server after per-IP and per-user token buckets. AI calls that aren't charged as credits (brand summary) go through `ai_spend_gate` and `record_ai_spend`, so the kill switch and global budget cover every model call. Full findings are in `docs/SECURITY_AUDIT.md`.
+
+## D-035 · Lead scoring heuristic (M4)
+
+The old backend never built lead scoring, so the factors come from spec §8: source (form 25, manual 15, import 10), completeness (email 8, phone 7, message 7, company 3), engagement (clicks and replies 8 each, form resubmission 6, opens 1 each since they're indicative; capped at 25), recency (≤7 days 15, ≤30 days 8, ≤90 days 3) and consent (email 8, WhatsApp 2). Bands: hot ≥ 70, warm 40–69, cold < 40. Calibrated so a form lead from this week who left a way to reach them, said what they need and agreed to marketing is hot; without the message they're warm. Each score stores its top three reasons plus one "what would raise it" hint. Scores are recomputed on capture and engagement; custom weights (Advanced) come later.
+
+## D-036 · Every plan sees lead scores (M4)
+
+Scoring is a cheap heuristic and is central to the Convert phase and to Today's "New hot leads", so all plans see bands and reasons. The `lead_scoring` entitlement (Growth+) gates score analytics in M6 (§5: "12 months + lead scoring" sits in the analytics row).
+
+## D-037 · A full contact list refuses new form sign-ups politely (M4)
+
+`capture_lead` enforces the plan's contact limit atomically (it locks the org row). When the list is full, a new visitor sees "can't take new enquiries right now" (plus the WhatsApp button if set) and nothing is stored; someone already on the list can still resubmit. The owner sees an amber banner on Leads (a human needs to act) and a `contact_limit_reached` event is recorded for the admin.
+
+## D-038 · Lead writes go through the server; consent only moves forwards (M4)
+
+As with drafts (D-031), members read leads, forms and timelines under RLS, and all writes use the service role after a role check (owners and editors; reviewers read only). Consent is set only by the form (with the exact sentence and a timestamp, enforced by a check constraint), an import the owner confirms, or a resubmission that ticks the box; a resubmission without the box never withdraws it. Deleting a lead is a real erasure (row and timeline), recorded in `admin_audit`.
+
+## D-039 · CSV imports: consent only when confirmed, file deleted after (M4)
+
+The browser uploads to a private `lead-imports` bucket with a signed URL; a background job parses common header names, merges by email in batches of 500 inside one SQL function, rescores and deletes the file whether or not the import succeeded. Imported leads have no marketing consent unless the owner ticks "Everyone on this list agreed…", which is recorded as the consent text with their email and the date. Exports neutralise spreadsheet formulas (cells starting = + - @).
+
+## D-040 · Lead detail is a page, not a drawer (M4)
+
+A page gives a deep link (Today and campaign stats link to it), works without JavaScript and is easier at 360px. The spec's drawer is a desktop affordance we can add later over the same page.
+
+## D-041 · Public form: Server Action, honeypot, limited colours (M4)
+
+`/f/[slug]` works without JavaScript (Server Action with progressive enhancement), keeps UTM and `ref` parameters for attribution, uses a hidden honeypot field (bots get a fake "thank you") plus the per-IP rate limit, and is embeddable (CSP allows framing on `/f/*` only). Form colours come from six presets that all keep white button text at WCAG AA contrast. QR codes encode `?ref=qr` so scans show up as their own source.
+
+## D-042 · Demo businesses are seeded by a script, never in production (M4)
+
+`pnpm seed:demo` creates Hartley & Co. Advisory (Sarah, UK, Growth) and Chinedu Electronics & Home (Chinedu, NG, Free, Lite) with brand profiles, processed samples, drafts in mixed states, scored leads and a form. It refuses any database except the local stack, or a preview project named explicitly with `--remote-preview` and `DEMO_SEED_TARGET`. Demo orgs are `is_demo`, so they always use the mock AI.

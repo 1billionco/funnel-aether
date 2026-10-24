@@ -714,6 +714,85 @@ export type Database = {
           },
         ];
       };
+      forms: {
+        Row: {
+          accent: string;
+          brand_id: string;
+          consent_text: string;
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          fields: NonNullable<Json>;
+          id: string;
+          intro: string | null;
+          is_active: boolean;
+          org_id: string;
+          slug: string;
+          submissions_count: number;
+          thank_you: string | null;
+          title: string;
+          updated_at: string;
+          whatsapp_number: string | null;
+          whatsapp_opt_in_text: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          accent?: string;
+          brand_id: string;
+          consent_text: string;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          fields?: NonNullable<Json>;
+          id?: string;
+          intro?: string | null;
+          is_active?: boolean;
+          org_id: string;
+          slug: string;
+          submissions_count?: number;
+          thank_you?: string | null;
+          title: string;
+          updated_at?: string;
+          whatsapp_number?: string | null;
+          whatsapp_opt_in_text?: string | null;
+        };
+        Update: {
+          accent?: string;
+          brand_id?: string;
+          consent_text?: string;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          fields?: NonNullable<Json>;
+          id?: string;
+          intro?: string | null;
+          is_active?: boolean;
+          org_id?: string;
+          slug?: string;
+          submissions_count?: number;
+          thank_you?: string | null;
+          title?: string;
+          updated_at?: string;
+          whatsapp_number?: string | null;
+          whatsapp_opt_in_text?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "forms_brand_id_fkey";
+            columns: ["brand_id"];
+            isOneToOne: false;
+            referencedRelation: "brands";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "forms_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       generation_reservations: {
         Row: {
           actual_cost_usd: number | null;
@@ -855,6 +934,152 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "jobs_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      lead_events: {
+        Row: {
+          actor: string | null;
+          at: string;
+          id: string;
+          lead_id: string;
+          org_id: string;
+          payload: NonNullable<Json>;
+          type: Database["public"]["Enums"]["lead_event_type"];
+        };
+        ComputedFields: never;
+        Insert: {
+          actor?: string | null;
+          at?: string;
+          id?: string;
+          lead_id: string;
+          org_id: string;
+          payload?: NonNullable<Json>;
+          type: Database["public"]["Enums"]["lead_event_type"];
+        };
+        Update: {
+          actor?: string | null;
+          at?: string;
+          id?: string;
+          lead_id?: string;
+          org_id?: string;
+          payload?: NonNullable<Json>;
+          type?: Database["public"]["Enums"]["lead_event_type"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "lead_events_lead_id_fkey";
+            columns: ["lead_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "lead_events_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      leads: {
+        Row: {
+          company: string | null;
+          consent_at: string | null;
+          consent_text: string | null;
+          created_at: string;
+          created_by: string | null;
+          email: string | null;
+          email_marketing_consent: boolean;
+          form_id: string | null;
+          id: string;
+          last_activity_at: string;
+          message: string | null;
+          name: string | null;
+          notes: string | null;
+          org_id: string;
+          phone: string | null;
+          score: number;
+          score_band: Database["public"]["Enums"]["score_band"];
+          score_reasons: NonNullable<Json>;
+          source: Database["public"]["Enums"]["lead_source"];
+          source_ip_hash: string | null;
+          status: Database["public"]["Enums"]["lead_status"];
+          unsubscribed_at: string | null;
+          updated_at: string;
+          utm: NonNullable<Json>;
+          whatsapp_opt_in: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          company?: string | null;
+          consent_at?: string | null;
+          consent_text?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          email?: string | null;
+          email_marketing_consent?: boolean;
+          form_id?: string | null;
+          id?: string;
+          last_activity_at?: string;
+          message?: string | null;
+          name?: string | null;
+          notes?: string | null;
+          org_id: string;
+          phone?: string | null;
+          score?: number;
+          score_band?: Database["public"]["Enums"]["score_band"];
+          score_reasons?: NonNullable<Json>;
+          source: Database["public"]["Enums"]["lead_source"];
+          source_ip_hash?: string | null;
+          status?: Database["public"]["Enums"]["lead_status"];
+          unsubscribed_at?: string | null;
+          updated_at?: string;
+          utm?: NonNullable<Json>;
+          whatsapp_opt_in?: boolean;
+        };
+        Update: {
+          company?: string | null;
+          consent_at?: string | null;
+          consent_text?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          email?: string | null;
+          email_marketing_consent?: boolean;
+          form_id?: string | null;
+          id?: string;
+          last_activity_at?: string;
+          message?: string | null;
+          name?: string | null;
+          notes?: string | null;
+          org_id?: string;
+          phone?: string | null;
+          score?: number;
+          score_band?: Database["public"]["Enums"]["score_band"];
+          score_reasons?: NonNullable<Json>;
+          source?: Database["public"]["Enums"]["lead_source"];
+          source_ip_hash?: string | null;
+          status?: Database["public"]["Enums"]["lead_status"];
+          unsubscribed_at?: string | null;
+          updated_at?: string;
+          utm?: NonNullable<Json>;
+          whatsapp_opt_in?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "leads_form_id_fkey";
+            columns: ["form_id"];
+            isOneToOne: false;
+            referencedRelation: "forms";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "leads_org_id_fkey";
             columns: ["org_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -1120,6 +1345,26 @@ export type Database = {
           document_count: number;
         }[];
       };
+      capture_lead: {
+        Args: {
+          p_actor: string;
+          p_company: string;
+          p_consent_text: string;
+          p_contact_limit: number;
+          p_email: string;
+          p_email_consent: boolean;
+          p_form: string;
+          p_ip_hash: string;
+          p_message: string;
+          p_name: string;
+          p_org: string;
+          p_phone: string;
+          p_source: Database["public"]["Enums"]["lead_source"];
+          p_utm: Json;
+          p_whatsapp_opt_in: boolean;
+        };
+        Returns: Json;
+      };
       check_invite_code: { Args: { p_code: string }; Returns: boolean };
       complete_onboarding: { Args: { p_org: string }; Returns: undefined };
       create_organization: {
@@ -1166,6 +1411,17 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Database["public"]["Enums"]["signup_mode"];
       };
+      import_leads: {
+        Args: {
+          p_actor: string;
+          p_consent_text: string;
+          p_contact_limit: number;
+          p_email_consent: boolean;
+          p_org: string;
+          p_rows: Json;
+        };
+        Returns: Json;
+      };
       match_brand_chunks: {
         Args: { p_brand: string; p_k?: number; p_model: string; p_query: string };
         Returns: {
@@ -1196,6 +1452,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      set_lead_scores: { Args: { p_org: string; p_scores: Json }; Returns: number };
       set_org_market: {
         Args: { p_market: Database["public"]["Enums"]["market"]; p_org: string };
         Returns: {
@@ -1265,12 +1522,29 @@ export type Database = {
         "social_post" | "email" | "whatsapp" | "landing_copy" | "seo_brief" | "campaign_step";
       feedback_kind: "nps" | "bug" | "idea" | "draft_rating";
       job_status: "queued" | "running" | "succeeded" | "failed";
+      lead_event_type:
+        | "created"
+        | "form_submitted"
+        | "imported"
+        | "email_sent"
+        | "email_opened"
+        | "clicked"
+        | "replied"
+        | "status_change"
+        | "note"
+        | "unsubscribed"
+        | "bounced"
+        | "complained"
+        | "consent_given";
+      lead_source: "form" | "manual" | "import";
+      lead_status: "new" | "contacted" | "qualified" | "customer" | "lost";
       ledger_reason: "monthly_grant" | "generation" | "pack_purchase" | "refund" | "admin_adjust";
       market: "UK" | "NG";
       member_role: "owner" | "editor" | "reviewer";
       org_status: "active" | "dormant" | "pruned";
       plan_id: "free" | "growth" | "advanced";
       reservation_status: "reserved" | "settled" | "refunded";
+      score_band: "hot" | "warm" | "cold";
       signup_mode: "open" | "invite" | "closed";
       version_source: "ai" | "human_edit" | "ai_regen";
     };
@@ -1423,12 +1697,30 @@ export const Constants = {
       ],
       feedback_kind: ["nps", "bug", "idea", "draft_rating"],
       job_status: ["queued", "running", "succeeded", "failed"],
+      lead_event_type: [
+        "created",
+        "form_submitted",
+        "imported",
+        "email_sent",
+        "email_opened",
+        "clicked",
+        "replied",
+        "status_change",
+        "note",
+        "unsubscribed",
+        "bounced",
+        "complained",
+        "consent_given",
+      ],
+      lead_source: ["form", "manual", "import"],
+      lead_status: ["new", "contacted", "qualified", "customer", "lost"],
       ledger_reason: ["monthly_grant", "generation", "pack_purchase", "refund", "admin_adjust"],
       market: ["UK", "NG"],
       member_role: ["owner", "editor", "reviewer"],
       org_status: ["active", "dormant", "pruned"],
       plan_id: ["free", "growth", "advanced"],
       reservation_status: ["reserved", "settled", "refunded"],
+      score_band: ["hot", "warm", "cold"],
       signup_mode: ["open", "invite", "closed"],
       version_source: ["ai", "human_edit", "ai_regen"],
     },

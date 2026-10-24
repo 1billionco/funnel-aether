@@ -32,6 +32,11 @@ Each milestone adds items here. Full launch steps are completed in M9.
 - [ ] Two-factor authentication on GitHub, Netlify, Supabase, Google and Anthropic.
 - [ ] Supabase Auth: minimum password length 8; leaked-password protection on Pro.
 
+## Leads (M4)
+
+- [ ] Apply migration `20261026000100_leads_forms.sql` to prod.
+- [ ] Optional: run `pnpm seed:demo --remote-preview` against a preview project only (never prod).
+
 ## Legal and compliance (business admin, not built)
 
 - [ ] Pay the ICO data protection fee before processing real users' data.

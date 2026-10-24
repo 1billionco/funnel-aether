@@ -87,3 +87,20 @@
 See `docs/SECURITY_AUDIT.md`. Fixed: invite-code guessing through the Data API, brand summary bypassing the kill switch and budget, an open-redirect edge case, a JSON-only check on `/api/generate`, and anon access to brand RPCs. New migration `20261025000100_security_hardening.sql` (must be applied to prod).
 
 **Tests:** unit 133 · db 51 · e2e 39 + 2 viewport skips.
+
+## M4 — Leads and forms (done)
+
+**Built**
+
+- Schema: `forms`, `leads` (consent text and timestamp enforced together, unique email per org), `lead_events`; `capture_lead` (atomic contact limit, merge by email, consent only forwards), `import_leads`, `set_lead_scores`; private `lead-imports` bucket. Reads under RLS, writes via the server (D-038).
+- Scoring (`lib/leads/scoring.ts`): transparent heuristic with reasons, bands hot/warm/cold (D-035), shown on all plans (D-036).
+- Public hosted form `/f/[slug]`: mobile-first, brand colour, consent unticked by default, WhatsApp opt-in, honeypot + rate limit, UTM/ref capture, thank-you with WhatsApp click-to-chat, polite "full" state (D-037), embeddable.
+- Leads screens: list (table on desktop, cards on mobile) with search, score/status filters, pagination (10 in Lite), contact usage bar; lead page with score reasons, consent record, timeline, notes, status, WhatsApp / email / call, erasure; manual add; CSV import (background job, D-039) and export; forms list, editor with sensible defaults, share panel (link, embed code, QR as PNG/SVG).
+- Today: "New hot leads", real lead counts in the checklist, "This week" sentence with leads.
+- Events: `form_created`, `lead_captured`, `contact_limit_reached`, and `first_value_reached` (first approved draft + first lead or send; now also emitted from Review).
+- Demo businesses: `pnpm seed:demo` (D-042).
+- Fixed: sign out from the account menu (shipped separately).
+
+**Tests:** unit 154 · db 60 · e2e 49 + 2 viewport skips (form → scored lead with consent on a 360px phone, contact limit, honeypot, CSV import/export with formula injection, sign out).
+
+**Joshua to do:** apply migration `20261026000100_leads_forms.sql` in Supabase (SQL editor) before this deploys.

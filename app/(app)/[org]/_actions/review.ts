@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { track } from "@/lib/analytics/events";
+import { maybeFirstValue } from "@/lib/analytics/first-value";
 import { requireOrg, type MemberRole } from "@/lib/auth/session";
 import { createSupabaseServiceClient, type ServiceSupabase } from "@/lib/db/service";
 import type { Database, Json } from "@/lib/db/types";
@@ -180,6 +181,7 @@ export async function approveDraft(
         },
         svc,
       );
+    await maybeFirstValue(svc, org.id);
     return done(slug, "Approved.");
   } catch (e) {
     return failed(e);
@@ -376,6 +378,7 @@ export async function bulkApprove(
         svc,
       );
     }
+    if (lowRisk.length) await maybeFirstValue(svc, org.id);
     revalidatePath(`/${slug}`, "layout");
     return {
       ok: true,
