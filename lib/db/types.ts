@@ -74,6 +74,9 @@ export type Database = {
         Row: {
           ai_daily_budget_usd: number;
           ai_kill_switch: boolean;
+          email_daily_cap: number;
+          email_monthly_cap: number;
+          email_sending_paused: boolean;
           id: boolean;
           max_orgs: number;
           signup_mode: Database["public"]["Enums"]["signup_mode"];
@@ -84,6 +87,9 @@ export type Database = {
         Insert: {
           ai_daily_budget_usd?: number;
           ai_kill_switch?: boolean;
+          email_daily_cap?: number;
+          email_monthly_cap?: number;
+          email_sending_paused?: boolean;
           id?: boolean;
           max_orgs?: number;
           signup_mode?: Database["public"]["Enums"]["signup_mode"];
@@ -93,6 +99,9 @@ export type Database = {
         Update: {
           ai_daily_budget_usd?: number;
           ai_kill_switch?: boolean;
+          email_daily_cap?: number;
+          email_monthly_cap?: number;
+          email_sending_paused?: boolean;
           id?: boolean;
           max_orgs?: number;
           signup_mode?: Database["public"]["Enums"]["signup_mode"];
@@ -414,6 +423,197 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "brands_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      campaign_enrollments: {
+        Row: {
+          campaign_id: string;
+          created_at: string;
+          id: string;
+          lead_id: string;
+          next_position: number;
+          next_send_at: string | null;
+          org_id: string;
+          status: Database["public"]["Enums"]["enrollment_status"];
+          stopped_reason: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          campaign_id: string;
+          created_at?: string;
+          id?: string;
+          lead_id: string;
+          next_position?: number;
+          next_send_at?: string | null;
+          org_id: string;
+          status?: Database["public"]["Enums"]["enrollment_status"];
+          stopped_reason?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          campaign_id?: string;
+          created_at?: string;
+          id?: string;
+          lead_id?: string;
+          next_position?: number;
+          next_send_at?: string | null;
+          org_id?: string;
+          status?: Database["public"]["Enums"]["enrollment_status"];
+          stopped_reason?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "campaign_enrollments_campaign_id_fkey";
+            columns: ["campaign_id"];
+            isOneToOne: false;
+            referencedRelation: "campaigns";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "campaign_enrollments_lead_id_fkey";
+            columns: ["lead_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "campaign_enrollments_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      campaign_steps: {
+        Row: {
+          campaign_id: string;
+          created_at: string;
+          delay_hours: number;
+          draft_id: string;
+          id: string;
+          org_id: string;
+          position: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          campaign_id: string;
+          created_at?: string;
+          delay_hours?: number;
+          draft_id: string;
+          id?: string;
+          org_id: string;
+          position: number;
+        };
+        Update: {
+          campaign_id?: string;
+          created_at?: string;
+          delay_hours?: number;
+          draft_id?: string;
+          id?: string;
+          org_id?: string;
+          position?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "campaign_steps_campaign_id_fkey";
+            columns: ["campaign_id"];
+            isOneToOne: false;
+            referencedRelation: "campaigns";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "campaign_steps_draft_id_fkey";
+            columns: ["draft_id"];
+            isOneToOne: false;
+            referencedRelation: "drafts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "campaign_steps_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      campaigns: {
+        Row: {
+          activated_at: string | null;
+          activated_by: string | null;
+          ai_footer: boolean;
+          audience_filter: NonNullable<Json>;
+          brand_id: string;
+          channel: string;
+          completed_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          goal: string | null;
+          id: string;
+          name: string;
+          org_id: string;
+          paused_reason: string | null;
+          status: Database["public"]["Enums"]["campaign_status"];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          activated_at?: string | null;
+          activated_by?: string | null;
+          ai_footer?: boolean;
+          audience_filter?: NonNullable<Json>;
+          brand_id: string;
+          channel?: string;
+          completed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          goal?: string | null;
+          id?: string;
+          name: string;
+          org_id: string;
+          paused_reason?: string | null;
+          status?: Database["public"]["Enums"]["campaign_status"];
+          updated_at?: string;
+        };
+        Update: {
+          activated_at?: string | null;
+          activated_by?: string | null;
+          ai_footer?: boolean;
+          audience_filter?: NonNullable<Json>;
+          brand_id?: string;
+          channel?: string;
+          completed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          goal?: string | null;
+          id?: string;
+          name?: string;
+          org_id?: string;
+          paused_reason?: string | null;
+          status?: Database["public"]["Enums"]["campaign_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "campaigns_brand_id_fkey";
+            columns: ["brand_id"];
+            isOneToOne: false;
+            referencedRelation: "brands";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "campaigns_org_id_fkey";
             columns: ["org_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -990,11 +1190,13 @@ export type Database = {
       leads: {
         Row: {
           company: string | null;
+          complained_at: string | null;
           consent_at: string | null;
           consent_text: string | null;
           created_at: string;
           created_by: string | null;
           email: string | null;
+          email_bounced_at: string | null;
           email_marketing_consent: boolean;
           form_id: string | null;
           id: string;
@@ -1010,6 +1212,7 @@ export type Database = {
           source: Database["public"]["Enums"]["lead_source"];
           source_ip_hash: string | null;
           status: Database["public"]["Enums"]["lead_status"];
+          unsubscribe_token: string;
           unsubscribed_at: string | null;
           updated_at: string;
           utm: NonNullable<Json>;
@@ -1018,11 +1221,13 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           company?: string | null;
+          complained_at?: string | null;
           consent_at?: string | null;
           consent_text?: string | null;
           created_at?: string;
           created_by?: string | null;
           email?: string | null;
+          email_bounced_at?: string | null;
           email_marketing_consent?: boolean;
           form_id?: string | null;
           id?: string;
@@ -1038,6 +1243,7 @@ export type Database = {
           source: Database["public"]["Enums"]["lead_source"];
           source_ip_hash?: string | null;
           status?: Database["public"]["Enums"]["lead_status"];
+          unsubscribe_token?: string;
           unsubscribed_at?: string | null;
           updated_at?: string;
           utm?: NonNullable<Json>;
@@ -1045,11 +1251,13 @@ export type Database = {
         };
         Update: {
           company?: string | null;
+          complained_at?: string | null;
           consent_at?: string | null;
           consent_text?: string | null;
           created_at?: string;
           created_by?: string | null;
           email?: string | null;
+          email_bounced_at?: string | null;
           email_marketing_consent?: boolean;
           form_id?: string | null;
           id?: string;
@@ -1065,6 +1273,7 @@ export type Database = {
           source?: Database["public"]["Enums"]["lead_source"];
           source_ip_hash?: string | null;
           status?: Database["public"]["Enums"]["lead_status"];
+          unsubscribe_token?: string;
           unsubscribed_at?: string | null;
           updated_at?: string;
           utm?: NonNullable<Json>;
@@ -1166,6 +1375,8 @@ export type Database = {
           credits_granted_for: string | null;
           currency: Database["public"]["Enums"]["currency"];
           deleted_at: string | null;
+          email_paused_at: string | null;
+          email_paused_reason: string | null;
           id: string;
           is_demo: boolean;
           last_active_at: string;
@@ -1191,6 +1402,8 @@ export type Database = {
           credits_granted_for?: string | null;
           currency: Database["public"]["Enums"]["currency"];
           deleted_at?: string | null;
+          email_paused_at?: string | null;
+          email_paused_reason?: string | null;
           id?: string;
           is_demo?: boolean;
           last_active_at?: string;
@@ -1215,6 +1428,8 @@ export type Database = {
           credits_granted_for?: string | null;
           currency?: Database["public"]["Enums"]["currency"];
           deleted_at?: string | null;
+          email_paused_at?: string | null;
+          email_paused_reason?: string | null;
           id?: string;
           is_demo?: boolean;
           last_active_at?: string;
@@ -1263,6 +1478,93 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [];
+      };
+      sends: {
+        Row: {
+          campaign_id: string;
+          campaign_step_id: string;
+          clicked_at: string | null;
+          created_at: string;
+          delivered_at: string | null;
+          error: string | null;
+          id: string;
+          is_mock: boolean;
+          lead_id: string | null;
+          links: NonNullable<Json>;
+          opened_at: string | null;
+          org_id: string;
+          provider_message_id: string | null;
+          sent_at: string | null;
+          status: Database["public"]["Enums"]["send_status"];
+          subject: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          campaign_id: string;
+          campaign_step_id: string;
+          clicked_at?: string | null;
+          created_at?: string;
+          delivered_at?: string | null;
+          error?: string | null;
+          id?: string;
+          is_mock?: boolean;
+          lead_id?: string | null;
+          links?: NonNullable<Json>;
+          opened_at?: string | null;
+          org_id: string;
+          provider_message_id?: string | null;
+          sent_at?: string | null;
+          status?: Database["public"]["Enums"]["send_status"];
+          subject?: string | null;
+        };
+        Update: {
+          campaign_id?: string;
+          campaign_step_id?: string;
+          clicked_at?: string | null;
+          created_at?: string;
+          delivered_at?: string | null;
+          error?: string | null;
+          id?: string;
+          is_mock?: boolean;
+          lead_id?: string | null;
+          links?: NonNullable<Json>;
+          opened_at?: string | null;
+          org_id?: string;
+          provider_message_id?: string | null;
+          sent_at?: string | null;
+          status?: Database["public"]["Enums"]["send_status"];
+          subject?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sends_campaign_id_fkey";
+            columns: ["campaign_id"];
+            isOneToOne: false;
+            referencedRelation: "campaigns";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sends_campaign_step_id_fkey";
+            columns: ["campaign_step_id"];
+            isOneToOne: false;
+            referencedRelation: "campaign_steps";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sends_lead_id_fkey";
+            columns: ["lead_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sends_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       usage_events: {
         Row: {
@@ -1366,6 +1668,33 @@ export type Database = {
         Returns: Json;
       };
       check_invite_code: { Args: { p_code: string }; Returns: boolean };
+      claim_due_sends: {
+        Args: { p_limit: number; p_org_monthly_caps?: Json };
+        Returns: {
+          campaign_id: string;
+          campaign_step_id: string;
+          clicked_at: string | null;
+          created_at: string;
+          delivered_at: string | null;
+          error: string | null;
+          id: string;
+          is_mock: boolean;
+          lead_id: string | null;
+          links: NonNullable<Json>;
+          opened_at: string | null;
+          org_id: string;
+          provider_message_id: string | null;
+          sent_at: string | null;
+          status: Database["public"]["Enums"]["send_status"];
+          subject: string | null;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "sends";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       complete_onboarding: { Args: { p_org: string }; Returns: undefined };
       create_organization: {
         Args: {
@@ -1383,6 +1712,8 @@ export type Database = {
           credits_granted_for: string | null;
           currency: Database["public"]["Enums"]["currency"];
           deleted_at: string | null;
+          email_paused_at: string | null;
+          email_paused_reason: string | null;
           id: string;
           is_demo: boolean;
           last_active_at: string;
@@ -1463,6 +1794,8 @@ export type Database = {
           credits_granted_for: string | null;
           currency: Database["public"]["Enums"]["currency"];
           deleted_at: string | null;
+          email_paused_at: string | null;
+          email_paused_reason: string | null;
           id: string;
           is_demo: boolean;
           last_active_at: string;
@@ -1492,6 +1825,7 @@ export type Database = {
       };
       sweep_stuck_drafts: { Args: { p_older_than?: string }; Returns: number };
       touch_org_activity: { Args: { p_org: string }; Returns: undefined };
+      unsubscribe_lead: { Args: { p_token: string }; Returns: Json };
     };
     Enums: {
       approval_action:
@@ -1504,6 +1838,7 @@ export type Database = {
         | "post"
         | "undo"
         | "archive";
+      campaign_status: "draft" | "awaiting_approval" | "active" | "paused" | "completed";
       currency: "GBP" | "NGN";
       document_source: "upload" | "paste" | "url";
       document_status: "uploading" | "queued" | "processing" | "ready" | "failed";
@@ -1520,6 +1855,7 @@ export type Database = {
         | "archived";
       draft_type:
         "social_post" | "email" | "whatsapp" | "landing_copy" | "seo_brief" | "campaign_step";
+      enrollment_status: "active" | "completed" | "stopped";
       feedback_kind: "nps" | "bug" | "idea" | "draft_rating";
       job_status: "queued" | "running" | "succeeded" | "failed";
       lead_event_type:
@@ -1545,6 +1881,8 @@ export type Database = {
       plan_id: "free" | "growth" | "advanced";
       reservation_status: "reserved" | "settled" | "refunded";
       score_band: "hot" | "warm" | "cold";
+      send_status:
+        "queued" | "sent" | "delivered" | "failed" | "bounced" | "complained" | "skipped";
       signup_mode: "open" | "invite" | "closed";
       version_source: "ai" | "human_edit" | "ai_regen";
     };
@@ -1672,6 +2010,7 @@ export const Constants = {
         "undo",
         "archive",
       ],
+      campaign_status: ["draft", "awaiting_approval", "active", "paused", "completed"],
       currency: ["GBP", "NGN"],
       document_source: ["upload", "paste", "url"],
       document_status: ["uploading", "queued", "processing", "ready", "failed"],
@@ -1695,6 +2034,7 @@ export const Constants = {
         "seo_brief",
         "campaign_step",
       ],
+      enrollment_status: ["active", "completed", "stopped"],
       feedback_kind: ["nps", "bug", "idea", "draft_rating"],
       job_status: ["queued", "running", "succeeded", "failed"],
       lead_event_type: [
@@ -1721,6 +2061,7 @@ export const Constants = {
       plan_id: ["free", "growth", "advanced"],
       reservation_status: ["reserved", "settled", "refunded"],
       score_band: ["hot", "warm", "cold"],
+      send_status: ["queued", "sent", "delivered", "failed", "bounced", "complained", "skipped"],
       signup_mode: ["open", "invite", "closed"],
       version_source: ["ai", "human_edit", "ai_regen"],
     },

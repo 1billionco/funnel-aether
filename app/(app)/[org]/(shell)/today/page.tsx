@@ -26,7 +26,7 @@ export default async function TodayPage({ params }: PageProps<"/[org]/today">) {
 
   const brand = await getPrimaryBrand(db, org.id);
   const input = await getCoreLoopInput(db, org.id, brand);
-  const loop = coreLoop(input, { campaign: false });
+  const loop = coreLoop(input);
   const hot = await recentHotLeads(db, org.id);
   const firstName = ((user.user_metadata?.full_name as string | undefined) ?? "").split(" ")[0];
 

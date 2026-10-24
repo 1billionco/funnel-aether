@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Mail, MailCheck, MailX, MessageCircle, Phone } from "lucide-react";
 
+import { EnrollLeadControl } from "@/components/campaigns/campaign-forms";
 import { BandChip, ScoreReasons } from "@/components/leads/band-chip";
 import { DeleteLeadButton, NoteForm, StatusSelect } from "@/components/leads/lead-controls";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,12 @@ export default async function LeadPage({ params }: PageProps<"/[org]/leads/[id]"
   const data = await getLead(db, org.id, id);
   if (!data) notFound();
   const { lead, events } = data;
+  const { data: liveCampaigns } = await db
+    .from("campaigns")
+    .select("id, name")
+    .eq("org_id", org.id)
+    .eq("status", "active")
+    .is("deleted_at", null);
   const editable = canEdit(role);
   const name = lead.name || lead.email || lead.phone || "Lead";
   const chat = whatsAppLink(
@@ -157,6 +164,9 @@ export default async function LeadPage({ params }: PageProps<"/[org]/leads/[id]"
           <Card>
             <CardContent className="flex flex-col gap-4 pt-5">
               <StatusSelect slug={slug} id={lead.id} status={lead.status} disabled={!editable} />
+              {editable && emailConsent && !lead.email_bounced_at ? (
+                <EnrollLeadControl slug={slug} leadId={lead.id} campaigns={liveCampaigns ?? []} />
+              ) : null}
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
                 {lead.email ? (
                   <>

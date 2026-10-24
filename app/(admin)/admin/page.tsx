@@ -8,7 +8,13 @@ import { requireFounderAdmin } from "@/lib/auth/session";
 import { aiStats } from "@/lib/admin/ai-stats";
 import { createSupabaseServiceClient } from "@/lib/db/service";
 
-import { AiControlsForm, CreateInviteForm, SignupSettingsForm } from "./forms";
+import {
+  AiControlsForm,
+  CreateInviteForm,
+  EmailControlsForm,
+  ResumeEmailButton,
+  SignupSettingsForm,
+} from "./forms";
 
 export const metadata: Metadata = { title: "Founder admin", robots: { index: false } };
 
@@ -20,18 +26,24 @@ export default async function AdminPage() {
   const db = createSupabaseServiceClient();
   if (!db) return <p className="p-8">Set SUPABASE_SERVICE_ROLE_KEY to use the admin.</p>;
 
-  const [{ data: settings }, { data: invites }, { data: orgs }, stats] = await Promise.all([
-    db.from("app_settings").select("*").eq("id", true).single(),
-    db.from("beta_invites").select("*").order("created_at", { ascending: false }).limit(50),
-    db
-      .from("organizations")
-      .select(
-        "id, name, slug, market, plan, status, created_at, last_active_at, onboarding_completed_at",
-      )
-      .order("created_at", { ascending: false })
-      .limit(100),
-    aiStats(db),
-  ]);
+  const [{ data: settings }, { data: invites }, { data: orgs }, stats, { data: pausedOrgs }] =
+    await Promise.all([
+      db.from("app_settings").select("*").eq("id", true).single(),
+      db.from("beta_invites").select("*").order("created_at", { ascending: false }).limit(50),
+      db
+        .from("organizations")
+        .select(
+          "id, name, slug, market, plan, status, created_at, last_active_at, onboarding_completed_at",
+        )
+        .order("created_at", { ascending: false })
+        .limit(100),
+      aiStats(db),
+      db
+        .from("organizations")
+        .select("id, name, slug, email_paused_at, email_paused_reason")
+        .not("email_paused_at", "is", null)
+        .order("email_paused_at", { ascending: false }),
+    ]);
   const blend = stats.fastPct;
   const spent = stats.spentUsd;
 
@@ -63,6 +75,41 @@ export default async function AdminPage() {
             killSwitch={!!settings?.ai_kill_switch}
             budget={Number(settings?.ai_daily_budget_usd ?? 5)}
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Email sending</CardTitle>
+          <CardDescription>
+            Keep the caps below your email provider&apos;s plan limits. A business is paused
+            automatically after a spam complaint or a bounce rate over 5%.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          <EmailControlsForm
+            paused={settings?.email_sending_paused ?? false}
+            dailyCap={settings?.email_daily_cap ?? 80}
+            monthlyCap={settings?.email_monthly_cap ?? 2500}
+          />
+          {pausedOrgs?.length ? (
+            <ul className="flex flex-col gap-3">
+              {pausedOrgs.map((o) => (
+                <li
+                  key={o.id}
+                  className="flex flex-col gap-2 rounded-card border border-amber/40 bg-amber-tint p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <span>
+                    <span className="font-medium">{o.name}</span>
+                    <span className="block text-sm">{o.email_paused_reason}</span>
+                  </span>
+                  <ResumeEmailButton orgId={o.id} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">No businesses are paused.</p>
+          )}
         </CardContent>
       </Card>
 

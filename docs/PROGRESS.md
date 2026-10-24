@@ -104,3 +104,19 @@ See `docs/SECURITY_AUDIT.md`. Fixed: invite-code guessing through the Data API, 
 **Tests:** unit 154 · db 60 · e2e 49 + 2 viewport skips (form → scored lead with consent on a 360px phone, contact limit, honeypot, CSV import/export with formula injection, sign out).
 
 **Joshua to do:** apply migration `20261026000100_leads_forms.sql` in Supabase (SQL editor) before this deploys.
+
+## M5 — Campaigns and email (done)
+
+**Built**
+
+- Schema: `campaigns`, `campaign_steps`, `campaign_enrollments`, `sends`; lead `unsubscribe_token`, `email_bounced_at`, `complained_at`; org email pause; global email caps and pause in `app_settings`. `claim_due_sends` (atomic claim with consent re-check, caps, idempotent per step and lead) and `unsubscribe_lead`.
+- Builder: audience by score, status, source and form (with "N match; M agreed to marketing emails"), up to the plan's steps, each an email draft approved in Review, delays, optional AI footer; activation blocked with plain-English reasons until ready (D-044); pause/resume; results (people, sent, clicked, bounced). "Add to a live campaign" on the lead page.
+- Sending: Resend over REST or a labelled mock (D-049); escaped HTML + text, name merge, business name and address footer, one-click unsubscribe and `List-Unsubscribe` headers (D-046), click tracking (D-045), reply-to the owner.
+- Dispatcher: scheduled function every 10 minutes hands off to a background function (or sends a small batch inline without one); campaigns also send their first step straight after activation.
+- Webhook `/api/webhooks/resend` (signature-verified): deliveries, opens (indicative), hard bounces and complaints stop email to that person; complaints and high bounce rates pause the business (D-047). Founder admin: caps, global pause, paused businesses with "Resume sending".
+- Events: `campaign_activated`, `email_sent`, `email_clicked`, `email_unsubscribed`, `email_sending_paused`; `first_value_reached` via a first send. Today's checklist now includes the first campaign.
+- Demo: Hartley & Co. has a live 2-step campaign.
+
+**Tests:** unit 169 · db 67 · e2e 53 + 2 viewport skips (2-step sequence only to consented leads after both approvals, click redirect, unsubscribe page and one-click POST, webhook signature refusal).
+
+**Joshua to do:** apply migration `20261027000100_campaigns_email.sql`; set up Resend (see GO_LIVE) before real emails go out. Until then every send is a labelled mock.

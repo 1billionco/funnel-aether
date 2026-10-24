@@ -26,6 +26,9 @@ export const EVENT_NAMES = [
   // Operational events used by the founder admin.
   "budget_breached",
   "contact_limit_reached",
+  "email_sending_paused",
+  "email_unsubscribed",
+  "email_clicked",
 ] as const;
 
 export type EventName = (typeof EVENT_NAMES)[number];

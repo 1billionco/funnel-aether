@@ -37,6 +37,14 @@ Each milestone adds items here. Full launch steps are completed in M9.
 - [ ] Apply migration `20261026000100_leads_forms.sql` to prod.
 - [ ] Optional: run `pnpm seed:demo --remote-preview` against a preview project only (never prod).
 
+## Email (M5)
+
+- [ ] Apply migration `20261027000100_campaigns_email.sql` to prod.
+- [ ] Resend: verify the sending domain (e.g. `mail.funnelaether.com`, needs your own domain), create an API key, and set `RESEND_API_KEY` (secret) and `EMAIL_FROM_DOMAIN` in Netlify.
+- [ ] Resend → Webhooks: endpoint `https://<site>/api/webhooks/resend` with events delivered, bounced, complained (and opened if you turn on open tracking). Put the signing secret in `RESEND_WEBHOOK_SECRET` (secret).
+- [ ] Check Resend's current daily and monthly limits for your plan and set the caps in `/admin` → Email sending below them.
+- [ ] Each business must add its address in Settings before its first campaign (the app enforces this).
+
 ## Legal and compliance (business admin, not built)
 
 - [ ] Pay the ICO data protection fee before processing real users' data.

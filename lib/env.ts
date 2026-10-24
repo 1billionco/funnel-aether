@@ -39,6 +39,7 @@ export const envSchema = z.object({
   JOB_RUNNER: optional,
   RESEND_API_KEY: optional,
   EMAIL_FROM_DOMAIN: optional,
+  RESEND_WEBHOOK_SECRET: optional,
   STRIPE_SECRET_KEY: optional,
   STRIPE_WEBHOOK_SECRET: optional,
   STRIPE_PRICE_GROWTH_GBP: optional,

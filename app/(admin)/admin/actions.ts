@@ -122,3 +122,57 @@ export async function saveAiControls(_prev: AdminState, formData: FormData): Pro
     message: parsed.data.killSwitch === "on" ? "AI generation is paused for everyone." : "Saved.",
   };
 }
+
+const emailSchema = z.object({
+  paused: z.enum(["on", "off"]),
+  dailyCap: z.coerce.number().int().min(0).max(1_000_000),
+  monthlyCap: z.coerce.number().int().min(0).max(10_000_000),
+});
+
+/** Global email caps (kept below the provider's plan limits) and a pause for all sending. */
+export async function saveEmailControls(
+  _prev: AdminState,
+  formData: FormData,
+): Promise<AdminState> {
+  const { db, user } = await adminDb();
+  const parsed = emailSchema.safeParse({
+    paused: formData.get("paused") ?? "off",
+    dailyCap: formData.get("dailyCap"),
+    monthlyCap: formData.get("monthlyCap"),
+  });
+  if (!parsed.success) return { message: "Check the caps and try again." };
+  const { error } = await db
+    .from("app_settings")
+    .update({
+      email_sending_paused: parsed.data.paused === "on",
+      email_daily_cap: parsed.data.dailyCap,
+      email_monthly_cap: parsed.data.monthlyCap,
+      updated_by: user.id,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", true);
+  if (error) return { message: error.message };
+  await db
+    .from("admin_audit")
+    .insert({ actor: user.id, action: "email_controls", payload: parsed.data });
+  revalidatePath("/admin");
+  return {
+    ok: true,
+    message: parsed.data.paused === "on" ? "All email sending is paused." : "Saved.",
+  };
+}
+
+/** Lets a business send again after an automatic pause (bounces or a complaint). */
+export async function resumeOrgEmail(orgId: string): Promise<AdminState> {
+  const { db, user } = await adminDb();
+  if (!z.string().uuid().safeParse(orgId).success) return { message: "Business not found." };
+  await db
+    .from("organizations")
+    .update({ email_paused_at: null, email_paused_reason: null })
+    .eq("id", orgId);
+  await db
+    .from("admin_audit")
+    .insert({ actor: user.id, action: "email_resumed", payload: { org_id: orgId } });
+  revalidatePath("/admin");
+  return { ok: true, message: "Sending resumed." };
+}

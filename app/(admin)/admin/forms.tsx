@@ -1,12 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label, Select } from "@/components/ui/primitives";
 
-import { createInvite, saveAiControls, saveSignupSettings, type AdminState } from "./actions";
+import {
+  createInvite,
+  resumeOrgEmail,
+  saveAiControls,
+  saveEmailControls,
+  saveSignupSettings,
+  type AdminState,
+} from "./actions";
 
 function Status({ state }: { state: AdminState }) {
   if (!state.message) return null;
@@ -118,5 +125,71 @@ export function AiControlsForm({ killSwitch, budget }: { killSwitch: boolean; bu
         Save
       </Button>
     </form>
+  );
+}
+
+export function EmailControlsForm({
+  paused,
+  dailyCap,
+  monthlyCap,
+}: {
+  paused: boolean;
+  dailyCap: number;
+  monthlyCap: number;
+}) {
+  const [state, action, pending] = useActionState<AdminState, FormData>(saveEmailControls, {});
+  return (
+    <form action={action} className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="email-paused">Email sending</Label>
+          <Select
+            id="email-paused"
+            name="paused"
+            defaultValue={paused ? "on" : "off"}
+            options={[
+              { value: "off", label: "Running" },
+              { value: "on", label: "Paused for everyone" },
+            ]}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="dailyCap">Daily cap (all businesses)</Label>
+          <Input id="dailyCap" name="dailyCap" type="number" min={0} defaultValue={dailyCap} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="monthlyCap">Monthly cap</Label>
+          <Input
+            id="monthlyCap"
+            name="monthlyCap"
+            type="number"
+            min={0}
+            defaultValue={monthlyCap}
+          />
+        </div>
+      </div>
+      <Status state={state} />
+      <Button type="submit" variant="outline" disabled={pending} className="self-start">
+        Save
+      </Button>
+    </form>
+  );
+}
+
+export function ResumeEmailButton({ orgId }: { orgId: string }) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <span className="flex items-center gap-2">
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={pending}
+        onClick={() => start(async () => setMsg((await resumeOrgEmail(orgId)).message ?? null))}
+      >
+        Resume sending
+      </Button>
+      {msg ? <span className="text-sm text-muted">{msg}</span> : null}
+    </span>
   );
 }

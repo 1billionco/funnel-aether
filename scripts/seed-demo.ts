@@ -18,6 +18,8 @@ import { ensureCreditGrant } from "../lib/credits/ledger";
 import type { ServiceSupabase } from "../lib/db/service";
 import { createSupabaseServiceClient } from "../lib/db/service";
 import type { Json } from "../lib/db/types";
+import { dispatchDueSends } from "../lib/email/dispatch";
+import { MockEmailProvider } from "../lib/email/provider";
 import { captureLead, rescoreLeads } from "../lib/leads/capture";
 import { defaultFormCopy, formSlug } from "../lib/leads/forms";
 
@@ -80,6 +82,7 @@ interface Persona {
   business: string;
   market: "UK" | "NG";
   plan: "free" | "growth";
+  campaign?: boolean;
   brand: Record<string, Json>;
   documents: { title: string; doc_type: (typeof DOC_TYPES)[number]; text: string }[];
   drafts: {
@@ -231,7 +234,92 @@ async function seed(p: Persona) {
       .eq("lead_id", r.leadId);
   }
   await rescoreLeads(svc, org.id, ids);
+  if (p.campaign) await seedCampaign(org.id, brand.id, user.id);
   return { org, user };
+}
+
+/** One live 2-step email campaign, sent through the real dispatcher with the mock sender. */
+async function seedCampaign(orgId: string, brandId: string, userId: string) {
+  await svc
+    .from("organizations")
+    .update({ business_address: "1 Example Street, Canterbury CT1 1AA" })
+    .eq("id", orgId);
+  const emails = [
+    {
+      subject: "Thanks for getting in touch",
+      body: "Hi {first_name},\n\nThanks for getting in touch with Hartley & Co. We'll reply properly within one working day.\n\nIn the meantime, here's how we work: a fixed monthly fee, plain English and same-day replies. You can book a free 20-minute call at https://example.com/book\n\nSarah",
+    },
+    {
+      subject: "One tip before your year end",
+      body: "Hi {first_name},\n\nA quick tip: put aside a share of every invoice for tax as soon as you're paid. It makes January far less stressful.\n\nIf you'd like us to look at your numbers, just reply to this email.\n\nSarah",
+    },
+  ];
+  const draftIds: string[] = [];
+  for (const e of emails) {
+    const { data } = await svc
+      .from("drafts")
+      .insert({
+        org_id: orgId,
+        brand_id: brandId,
+        type: "email",
+        channel: "email",
+        title: e.subject,
+        body: e.body,
+        metadata: { subject: e.subject },
+        status: "approved",
+        brand_match_score: 84,
+        model_used: "mock",
+        tier: "fast",
+        is_mock: true,
+        created_by: userId,
+        approved_by: userId,
+        approved_at: ago(6),
+      })
+      .select("id")
+      .single();
+    draftIds.push(data!.id);
+  }
+  const { data: campaign } = await svc
+    .from("campaigns")
+    .insert({
+      org_id: orgId,
+      brand_id: brandId,
+      name: "Welcome new enquiries",
+      goal: "Turn new enquiries into booked calls",
+      audience_filter: { sources: ["form"] },
+      status: "active",
+      activated_at: ago(5),
+      activated_by: userId,
+      created_by: userId,
+    })
+    .select("id")
+    .single();
+  await svc.from("campaign_steps").insert(
+    draftIds.map((draft_id, i) => ({
+      org_id: orgId,
+      campaign_id: campaign!.id,
+      position: i + 1,
+      delay_hours: i === 0 ? 0 : 72,
+      draft_id,
+    })),
+  );
+  const { data: leads } = await svc
+    .from("leads")
+    .select("id")
+    .eq("org_id", orgId)
+    .eq("source", "form")
+    .eq("email_marketing_consent", true);
+  await svc.from("campaign_enrollments").insert(
+    (leads ?? []).map((l) => ({
+      org_id: orgId,
+      campaign_id: campaign!.id,
+      lead_id: l.id,
+      next_position: 1,
+      next_send_at: ago(0.01),
+    })),
+  );
+  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? "http://127.0.0.1:3100";
+  await dispatchDueSends(svc, { origin, provider: new MockEmailProvider() });
 }
 
 const first = [
@@ -305,6 +393,7 @@ const sarah: Persona = {
   email: "sarah@demo.funnelaether.test",
   fullName: "Sarah Hartley",
   business: "Hartley & Co. Advisory",
+  campaign: true,
   market: "UK",
   plan: "growth",
   brand: {

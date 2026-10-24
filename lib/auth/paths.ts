@@ -4,6 +4,8 @@ const PUBLIC_PREFIXES = [
   "/sign-up",
   "/auth",
   "/f",
+  "/u",
+  "/r",
   "/api/public",
   "/api/webhooks",
   "/dev",

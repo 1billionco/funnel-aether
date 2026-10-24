@@ -4,7 +4,7 @@ import type { ServerSupabase } from "@/lib/db/server";
 import type { Brand } from "@/lib/brands";
 import type { CoreLoopInput } from "@/lib/core-loop";
 
-/** Numbers for Today and the core-loop checklist. Campaign sends arrive in M5. */
+/** Numbers for Today and the core-loop checklist. */
 export async function getCoreLoopInput(
   db: ServerSupabase,
   orgId: string,
@@ -18,7 +18,7 @@ export async function getCoreLoopInput(
   }
 > {
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const [generated, approved, pending, approvedWeek, postedWeek, leads, leadsWeek, hotWeek] =
+  const [generated, approved, pending, approvedWeek, postedWeek, leads, leadsWeek, hotWeek, sent] =
     await Promise.all([
       db
         .from("drafts")
@@ -57,6 +57,11 @@ export async function getCoreLoopInput(
         .eq("org_id", orgId)
         .eq("score_band", "hot")
         .gte("created_at", weekAgo),
+      db
+        .from("sends")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", orgId)
+        .in("status", ["sent", "delivered"]),
     ]);
   return {
     brandProfileDone: !!(brand?.offer && brand?.audience),
@@ -65,7 +70,7 @@ export async function getCoreLoopInput(
     draftsApproved: approved.count ?? 0,
     pendingDrafts: pending.count ?? 0,
     leads: leads.count ?? 0,
-    campaignSends: 0,
+    campaignSends: sent.count ?? 0,
     approvedThisWeek: approvedWeek.count ?? 0,
     postedThisWeek: postedWeek.count ?? 0,
     leadsThisWeek: leadsWeek.count ?? 0,

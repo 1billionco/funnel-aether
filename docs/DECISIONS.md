@@ -184,3 +184,31 @@ A page gives a deep link (Today and campaign stats link to it), works without Ja
 ## D-042 · Demo businesses are seeded by a script, never in production (M4)
 
 `pnpm seed:demo` creates Hartley & Co. Advisory (Sarah, UK, Growth) and Chinedu Electronics & Home (Chinedu, NG, Free, Lite) with brand profiles, processed samples, drafts in mixed states, scored leads and a form. It refuses any database except the local stack, or a preview project named explicitly with `--remote-preview` and `DEMO_SEED_TARGET`. Demo orgs are `is_demo`, so they always use the mock AI.
+
+## D-043 · Campaign enrolment is a snapshot at activation (M5)
+
+Starting a campaign enrols everyone in the audience who can be emailed at that moment; people who arrive later can be added from their lead page ("Add to a live campaign"). Automatic enrolment of future leads is a later option. It changes who gets emailed without a fresh human decision, so it needs its own approval step.
+
+## D-044 · What guarantees a human approved every email (M5)
+
+A campaign starts only when every step's draft is approved; approved drafts can't be edited, so what was approved is exactly what is sent. Starting it is recorded in `approval_events` (`send`) for each step. The dispatcher also refuses (marks `skipped`) any send whose draft isn't approved. Consent is re-checked at send time inside the claim (`claim_due_sends`), so an unsubscribe, bounce or complaint stops the next email immediately.
+
+## D-045 · Our own click tracking; no open pixel (M5)
+
+Links are rewritten to `/r/{send}/{n}`, which only redirects to links stored with that send (not an open redirect), records a `clicked` event and raises the lead's score. We add no tracking pixel; if Resend reports opens, they're stored and labelled "indicative" (spec §8, ICO guidance on pixels).
+
+## D-046 · Unsubscribe by a random token; one click (M5)
+
+Each lead has a random `unsubscribe_token`. The footer link opens a page with a single "Unsubscribe" button (so link-scanning email security tools can't unsubscribe someone by pre-fetching), and `List-Unsubscribe` + `List-Unsubscribe-Post: One-Click` point to a POST endpoint that unsubscribes immediately (RFC 8058).
+
+## D-047 · Sending limits and auto-pause (M5)
+
+All tenants send from `hello@EMAIL_FROM_DOMAIN` with the business as the display name and the owner as reply-to. Limits, all enforced inside the atomic claim: a global daily and monthly cap (admin-editable, default 80/day and 2,500/month, to be set below the Resend plan's limits; we couldn't check Resend's current limits from the build environment), the plan's monthly sends per org (Free: 100), and a global pause. A spam complaint, or a bounce rate over 5% with at least 20 sends in 30 days, pauses that business's sending until the founder resumes it in `/admin`.
+
+## D-048 · Free plan channels are not yet restricted to one (M5)
+
+Spec §5 says Free gets one channel (email or WhatsApp assets). Enforcing that would remove WhatsApp click-to-chat from Nigerian free users or email from UK ones mid-beta, so for the validation build Free keeps both, with email capped at 100 sends a month, 1 active campaign and 2 steps. Revisit at the pricing go/no-go (flagged for Joshua).
+
+## D-049 · Resend over REST, verified against the official SDK (M5)
+
+No SDK dependency: `POST https://api.resend.com/emails` with `reply_to`, `headers`, `tags` and an `Idempotency-Key` (the send id, so retries can't double-send). Field names and the webhook format (Standard Webhooks / Svix headers; `email.bounced` carries `bounce.type`, events carry `data.email_id`) were checked against the published `resend` npm package (6.34.1), since resend.com wasn't reachable from the build environment.
