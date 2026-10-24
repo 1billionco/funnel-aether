@@ -61,3 +61,10 @@ export async function submitFeedback(
   });
   return { ok: true, message: "Thanks, we read every message." };
 }
+
+/** "Not now" on the NPS prompt: don't ask again until the next milestone. */
+export async function dismissNps(slug: string) {
+  const { org, user } = await requireOrg(slug);
+  await track({ name: "nps_dismissed", orgId: org.id, userId: user.id });
+  revalidatePath(`/${slug}/today`);
+}

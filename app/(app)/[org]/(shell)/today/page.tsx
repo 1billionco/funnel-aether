@@ -13,6 +13,9 @@ import { coreLoop } from "@/lib/core-loop";
 import { limit } from "@/lib/credits/plans";
 import { greeting, longDate } from "@/lib/format";
 import { getCoreLoopInput } from "@/lib/today-data";
+import { npsDue } from "@/lib/analytics/nps";
+import { createSupabaseServiceClient, type ServiceSupabase } from "@/lib/db/service";
+import { NpsPrompt } from "@/components/today/nps-prompt";
 import { recentHotLeads } from "@/lib/leads/queries";
 import { relativeTime } from "@/lib/format";
 import { BandChip } from "@/components/leads/band-chip";
@@ -28,6 +31,8 @@ export default async function TodayPage({ params }: PageProps<"/[org]/today">) {
   const input = await getCoreLoopInput(db, org.id, brand);
   const loop = coreLoop(input);
   const hot = await recentHotLeads(db, org.id);
+  const svc = createSupabaseServiceClient();
+  const npsMilestone = svc ? npsDue(user.created_at, await npsResponses(svc, user.id)) : null;
   const firstName = ((user.user_metadata?.full_name as string | undefined) ?? "").split(" ")[0];
 
   return (
@@ -39,6 +44,8 @@ export default async function TodayPage({ params }: PageProps<"/[org]/today">) {
           {firstName ? `, ${firstName}` : ""}
         </h1>
       </header>
+
+      {npsMilestone ? <NpsPrompt slug={slug} /> : null}
 
       {loop.next ? (
         <Card className="border-primary/30">
@@ -188,4 +195,13 @@ function weekSentence(i: {
       ? `; ${i.hotThisWeek} ${i.hotThisWeek === 1 ? "is" : "are"} hot`
       : "";
   return `This week you ${list}${hot}.`;
+}
+
+/** When this user last answered or dismissed the NPS prompt. */
+async function npsResponses(db: ServiceSupabase, userId: string) {
+  const [{ data: answers }, { data: dismissals }] = await Promise.all([
+    db.from("feedback").select("created_at").eq("user_id", userId).eq("kind", "nps"),
+    db.from("events").select("at").eq("user_id", userId).eq("name", "nps_dismissed"),
+  ]);
+  return [...(answers ?? []).map((a) => a.created_at), ...(dismissals ?? []).map((d) => d.at)];
 }

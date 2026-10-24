@@ -29,6 +29,7 @@ export const EVENT_NAMES = [
   "email_sending_paused",
   "email_unsubscribed",
   "email_clicked",
+  "nps_dismissed",
 ] as const;
 
 export type EventName = (typeof EVENT_NAMES)[number];

@@ -120,3 +120,17 @@ See `docs/SECURITY_AUDIT.md`. Fixed: invite-code guessing through the Data API, 
 **Tests:** unit 169 · db 67 · e2e 53 + 2 viewport skips (2-step sequence only to consented leads after both approvals, click redirect, unsubscribe page and one-click POST, webhook signature refusal).
 
 **Joshua to do:** apply migration `20261027000100_campaigns_email.sql`; set up Resend (see GO_LIVE) before real emails go out. Until then every send is a labelled mock.
+
+## M6 — Analytics and admin (done)
+
+**Built**
+
+- Analytics page: plain-English headline first, "Worth a look" anomalies with a suggested next step, eight tiles with change vs the previous period, new leads per day by source (accessible chart with legend, hover values and table view; sentences and bars in Lite mode), where leads came from → customers (Advanced), lead quality by band (Growth+), weekly summary archive; 7 days on Free, 30/90 on paid plans with a gentle upgrade hint (D-052). One SQL round trip each for metrics and breakdown (`org_metrics`, `org_lead_breakdown`, RLS applies).
+- Weekly summaries: template-written from the numbers (D-050), stored per business per week, run Mondays 06:00 Europe/London by a scheduled function (05:00 and 06:00 UTC, BST-aware) handing off to a background function.
+- Founder admin: guardrail tiles with targets and on-track / watch / off-track (time to value, free → paid, paid churn, AI support deflection "not yet instrumented", AI cost per active free and paying user in £ at an admin-set rate, router blend, approval and edit-before-approve rates) (D-051); activation funnel by market; weekly retention cohorts; NPS score and feedback inbox; email controls from M5. Demo businesses are excluded.
+- NPS prompt on Today at day 7 and day 30 (D-053).
+- Guardrail calculations are pure functions in `lib/analytics/guardrails.ts`, unit-tested against seeded-style data.
+
+**Tests:** unit 185 · db 70 · e2e 59 + 2 viewport skips.
+
+**Joshua to do:** apply migration `20261028000100_analytics.sql`; in `/admin`, enter today's £ per $ rate so cost tiles show pounds.

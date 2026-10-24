@@ -77,10 +77,14 @@ test("reject with a reason, then regenerate with feedback", async ({ page, isMob
   await generateFromCreate(page, t.org.slug, "Announce our new payroll service");
   await page.getByRole("link", { name: "Open in Review" }).click();
 
-  // Keyboard: G opens regenerate.
-  await page.getByRole("heading", { level: 2 }).first().click();
-  await page.keyboard.press("g");
-  await page.getByLabel("What should change?").fill("Make it shorter and warmer");
+  // Keyboard: G opens regenerate. Shortcuts attach on hydration, so retry until it opens.
+  const feedback = page.getByLabel("What should change?");
+  await expect(async () => {
+    await page.getByRole("heading", { level: 2 }).first().click();
+    await page.keyboard.press("g");
+    await expect(feedback).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await feedback.fill("Make it shorter and warmer");
   await page.getByRole("button", { name: "Regenerate", exact: true }).click();
   await expect(page.getByText("New version ready for review.")).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: /2 versions/ }).click();

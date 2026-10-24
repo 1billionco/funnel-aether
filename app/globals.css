@@ -37,6 +37,11 @@
   --info: #3b5bdb;
   --info-fg: #3b5bdb;
 
+  /* Categorical chart series, fixed order (validated for CVD in light and dark). */
+  --chart-1: #0d9488;
+  --chart-2: #3b5bdb;
+  --chart-3: #db2777;
+
   --focus: #0f766e;
   --overlay: rgb(21 23 31 / 0.45);
 
@@ -58,6 +63,8 @@
     --approve-fg: #4ade80;
     --danger-fg: #f97066;
     --info-fg: #8da2fb;
+    --chart-2: #6b85f5;
+    --chart-3: #ec4899;
     --focus: #2dd4bf;
     --overlay: rgb(0 0 0 / 0.6);
     color-scheme: dark;
@@ -76,6 +83,8 @@
   --approve-fg: #4ade80;
   --danger-fg: #f97066;
   --info-fg: #8da2fb;
+  --chart-2: #6b85f5;
+  --chart-3: #ec4899;
   --focus: #2dd4bf;
   --overlay: rgb(0 0 0 / 0.6);
   color-scheme: dark;
@@ -113,6 +122,9 @@
   --color-danger-fg: var(--danger-fg);
   --color-info: var(--info);
   --color-info-fg: var(--info-fg);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
   --color-focus: var(--focus);
   --color-overlay: var(--overlay);
 

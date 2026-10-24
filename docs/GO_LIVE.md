@@ -45,6 +45,11 @@ Each milestone adds items here. Full launch steps are completed in M9.
 - [ ] Check Resend's current daily and monthly limits for your plan and set the caps in `/admin` → Email sending below them.
 - [ ] Each business must add its address in Settings before its first campaign (the app enforces this).
 
+## Analytics (M6)
+
+- [ ] Apply migration `20261028000100_analytics.sql` to prod.
+- [ ] `/admin` → Guardrails: enter the current £ per $ rate (cost tiles stay in dollars until you do).
+
 ## Legal and compliance (business admin, not built)
 
 - [ ] Pay the ICO data protection fee before processing real users' data.

@@ -6,12 +6,14 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireFounderAdmin } from "@/lib/auth/session";
 import { aiStats } from "@/lib/admin/ai-stats";
+import { loadGuardrails, type Tile } from "@/lib/admin/guardrail-data";
 import { createSupabaseServiceClient } from "@/lib/db/service";
 
 import {
   AiControlsForm,
   CreateInviteForm,
   EmailControlsForm,
+  ExchangeRateForm,
   ResumeEmailButton,
   SignupSettingsForm,
 } from "./forms";
@@ -26,7 +28,7 @@ export default async function AdminPage() {
   const db = createSupabaseServiceClient();
   if (!db) return <p className="p-8">Set SUPABASE_SERVICE_ROLE_KEY to use the admin.</p>;
 
-  const [{ data: settings }, { data: invites }, { data: orgs }, stats, { data: pausedOrgs }] =
+  const [{ data: settings }, { data: invites }, { data: orgs }, stats, { data: pausedOrgs }, g] =
     await Promise.all([
       db.from("app_settings").select("*").eq("id", true).single(),
       db.from("beta_invites").select("*").order("created_at", { ascending: false }).limit(50),
@@ -43,6 +45,7 @@ export default async function AdminPage() {
         .select("id, name, slug, email_paused_at, email_paused_reason")
         .not("email_paused_at", "is", null)
         .order("email_paused_at", { ascending: false }),
+      loadGuardrails(db),
     ]);
   const blend = stats.fastPct;
   const spent = stats.spentUsd;
@@ -52,8 +55,144 @@ export default async function AdminPage() {
       <Wordmark href="/admin" />
       <PageHeader
         title="Founder admin"
-        description="Beta controls. Guardrail tiles, funnel and cost telemetry arrive with analytics."
+        description="Guardrails, funnel and beta controls. Demo businesses are left out of every number."
       />
+
+      <section aria-labelledby="guardrails">
+        <h2 id="guardrails" className="mb-3 font-medium">
+          Guardrails
+        </h2>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {g.tiles.map((t) => (
+            <GuardrailTile key={t.label} tile={t} />
+          ))}
+        </ul>
+        <div className="mt-4">
+          <ExchangeRateForm rate={g.gbpPerUsd} />
+        </div>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Activation funnel</CardTitle>
+            <CardDescription>
+              Businesses reaching each step of the core loop, by market.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-muted">
+                <tr>
+                  <th scope="col" className="py-2 font-medium">
+                    Step
+                  </th>
+                  {g.funnel.map((f) => (
+                    <th key={f.market} scope="col" className="py-2 text-right font-medium">
+                      {f.market}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {g.funnel[0]!.steps.map((step, i) => (
+                  <tr key={step.label} className="border-t border-line">
+                    <td className="py-2">{step.label}</td>
+                    {g.funnel.map((f) => {
+                      const first = f.steps[0]!.count;
+                      const n = f.steps[i]!.count;
+                      return (
+                        <td key={f.market} className="py-2 text-right font-mono">
+                          {n}
+                          {i > 0 && first ? (
+                            <span className="text-muted"> ({Math.round((n / first) * 100)}%)</span>
+                          ) : null}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Weekly retention</CardTitle>
+            <CardDescription>Share of each sign-up week active in later weeks.</CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            {g.cohorts.length ? (
+              <table className="w-full text-left text-sm">
+                <thead className="text-muted">
+                  <tr>
+                    <th scope="col" className="py-2 font-medium">
+                      Week of
+                    </th>
+                    <th scope="col" className="py-2 font-medium">
+                      Size
+                    </th>
+                    {Array.from(
+                      { length: Math.max(...g.cohorts.map((c) => c.cells.length)) },
+                      (_, i) => (
+                        <th key={i} scope="col" className="py-2 text-right font-medium">
+                          W{i}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {g.cohorts.map((c) => (
+                    <tr key={c.weekOf} className="border-t border-line">
+                      <td className="py-2">{fmt(c.weekOf)}</td>
+                      <td className="py-2 font-mono">{c.size}</td>
+                      {c.cells.map((v, i) => (
+                        <td key={i} className="py-2 text-right font-mono">
+                          {Math.round(v * 100)}%
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-sm text-muted">No sign-ups in the last 8 weeks.</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Feedback</CardTitle>
+          <CardDescription>
+            NPS (90 days):{" "}
+            {g.nps === null ? "no responses yet" : `${g.nps} from ${g.npsResponses} responses`}.
+            Asked in the app at day 7 and day 30.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {g.feedback.length ? (
+            <ul className="flex flex-col gap-3 text-sm">
+              {g.feedback.map((f) => (
+                <li key={f.id} className="border-t border-line pt-3 first:border-0 first:pt-0">
+                  <span className="flex flex-wrap gap-2 text-muted">
+                    <Badge tone="outline">{f.kind}</Badge>
+                    {f.score !== null ? <span className="font-mono">score {f.score}</span> : null}
+                    <span>{fmt(f.created_at)}</span>
+                    {f.page ? <span className="truncate">{f.page}</span> : null}
+                  </span>
+                  {f.text ? <p className="mt-1 whitespace-pre-wrap">{f.text}</p> : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">No feedback yet.</p>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -208,5 +347,27 @@ export default async function AdminPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+const RAG_STYLE = {
+  green: { tone: "approve", label: "On track" },
+  amber: { tone: "pending", label: "Watch" },
+  red: { tone: "danger", label: "Off track" },
+  none: { tone: "outline", label: "No data" },
+} as const;
+
+function GuardrailTile({ tile }: { tile: Tile }) {
+  const s = RAG_STYLE[tile.status];
+  return (
+    <li className="flex flex-col gap-1 rounded-card border border-line bg-surface p-4">
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-sm text-muted">{tile.label}</span>
+        <Badge tone={s.tone}>{s.label}</Badge>
+      </span>
+      <span className="font-display text-2xl">{tile.value}</span>
+      <span className="text-xs text-muted">Target {tile.target}</span>
+      {tile.note ? <span className="text-xs text-muted">{tile.note}</span> : null}
+    </li>
   );
 }

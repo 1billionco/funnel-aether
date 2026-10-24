@@ -77,6 +77,7 @@ export type Database = {
           email_daily_cap: number;
           email_monthly_cap: number;
           email_sending_paused: boolean;
+          gbp_per_usd: number | null;
           id: boolean;
           max_orgs: number;
           signup_mode: Database["public"]["Enums"]["signup_mode"];
@@ -90,6 +91,7 @@ export type Database = {
           email_daily_cap?: number;
           email_monthly_cap?: number;
           email_sending_paused?: boolean;
+          gbp_per_usd?: number | null;
           id?: boolean;
           max_orgs?: number;
           signup_mode?: Database["public"]["Enums"]["signup_mode"];
@@ -102,6 +104,7 @@ export type Database = {
           email_daily_cap?: number;
           email_monthly_cap?: number;
           email_sending_paused?: boolean;
+          gbp_per_usd?: number | null;
           id?: boolean;
           max_orgs?: number;
           signup_mode?: Database["public"]["Enums"]["signup_mode"];
@@ -1632,11 +1635,54 @@ export type Database = {
           },
         ];
       };
+      weekly_summaries: {
+        Row: {
+          anomalies: NonNullable<Json>;
+          created_at: string;
+          headline: string;
+          id: string;
+          metrics: NonNullable<Json>;
+          org_id: string;
+          previous: NonNullable<Json>;
+          week_start: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          anomalies?: NonNullable<Json>;
+          created_at?: string;
+          headline: string;
+          id?: string;
+          metrics?: NonNullable<Json>;
+          org_id: string;
+          previous?: NonNullable<Json>;
+          week_start: string;
+        };
+        Update: {
+          anomalies?: NonNullable<Json>;
+          created_at?: string;
+          headline?: string;
+          id?: string;
+          metrics?: NonNullable<Json>;
+          org_id?: string;
+          previous?: NonNullable<Json>;
+          week_start?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "weekly_summaries_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
+      admin_rollup: { Args: { p_since: string }; Returns: Json };
       ai_spend_gate: { Args: { p_est_cost_usd: number }; Returns: string };
       brand_centroid: { Args: { p_brand: string; p_model: string }; Returns: string };
       brand_document_stats: {
@@ -1762,6 +1808,8 @@ export type Database = {
           similarity: number;
         }[];
       };
+      org_lead_breakdown: { Args: { p_from: string; p_org: string }; Returns: Json };
+      org_metrics: { Args: { p_from: string; p_org: string; p_to: string }; Returns: Json };
       rate_limit_take: {
         Args: { p_capacity: number; p_cost?: number; p_key: string; p_refill_per_second: number };
         Returns: boolean;

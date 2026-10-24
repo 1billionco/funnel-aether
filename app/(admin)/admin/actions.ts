@@ -176,3 +176,19 @@ export async function resumeOrgEmail(orgId: string): Promise<AdminState> {
   revalidatePath("/admin");
   return { ok: true, message: "Sending resumed." };
 }
+
+/** £ per $ for the cost tiles. Set from a current rate; we never assume one. */
+export async function saveExchangeRate(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  const { db, user } = await adminDb();
+  const raw = String(formData.get("gbpPerUsd") ?? "").trim();
+  const parsed = z.coerce.number().positive().max(10).safeParse(raw);
+  if (raw && !parsed.success) return { message: "Enter a rate like 0.79." };
+  const value = raw ? parsed.data! : null;
+  const { error } = await db.from("app_settings").update({ gbp_per_usd: value }).eq("id", true);
+  if (error) return { message: error.message };
+  await db
+    .from("admin_audit")
+    .insert({ actor: user.id, action: "exchange_rate", payload: { gbp_per_usd: value } });
+  revalidatePath("/admin");
+  return { ok: true, message: "Saved." };
+}

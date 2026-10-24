@@ -12,6 +12,7 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 
+import { writeWeeklySummary } from "../lib/analytics/weekly-job";
 import { processDocument } from "../lib/brand-voice/process";
 import { DOC_TYPES } from "../lib/brand-voice/quality";
 import { ensureCreditGrant } from "../lib/credits/ledger";
@@ -235,6 +236,9 @@ async function seed(p: Persona) {
   }
   await rescoreLeads(svc, org.id, ids);
   if (p.campaign) await seedCampaign(org.id, brand.id, user.id);
+  // Two weeks of summaries for the archive on Analytics.
+  await writeWeeklySummary(svc, org.id, new Date(Date.now() - 7 * DAY));
+  await writeWeeklySummary(svc, org.id);
   return { org, user };
 }
 

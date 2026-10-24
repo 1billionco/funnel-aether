@@ -212,3 +212,19 @@ Spec §5 says Free gets one channel (email or WhatsApp assets). Enforcing that w
 ## D-049 · Resend over REST, verified against the official SDK (M5)
 
 No SDK dependency: `POST https://api.resend.com/emails` with `reply_to`, `headers`, `tags` and an `Idempotency-Key` (the send id, so retries can't double-send). Field names and the webhook format (Standard Webhooks / Svix headers; `email.bounced` carries `bounce.type`, events carry `data.email_id`) were checked against the published `resend` npm package (6.34.1), since resend.com wasn't reachable from the build environment.
+
+## D-050 · The weekly summary is written from the numbers, not by an LLM (M6)
+
+The Analyse phase's "plain-language weekly summary" is a template over the week's counts ("This week you captured 7 leads (2 hot), approved 4 drafts…"), plus anomaly flags with a suggested next step (leads down ≥ 40% on a base of 5+, bounces > 3% or unsubscribes > 2% of 20+ sends, approvals stopping). It can't invent a statistic (CLAUDE.md), costs nothing per org per week, and is fully unit-tested. An AI-written commentary can be layered on later through the normal credit and approval flow.
+
+## D-051 · Guardrail cost tiles are AI-only, in pounds at a rate you set (M6)
+
+Cost per active user is AI spend from `usage_events` over 30 days ÷ businesses active in 30 days; infrastructure isn't measurable per user, so the tile says "AI only". Targets are in pounds, but no exchange rate is assumed: until you enter £ per $ in `/admin`, tiles show dollars with status "No data". Demo businesses are excluded from every number. Paid churn uses `subscription_cancelled` events ÷ (paying now + cancelled this month); it becomes meaningful once billing (M7) emits those events. AI support deflection shows "not yet instrumented", as the spec allows.
+
+## D-052 · Analytics entitlements (M6)
+
+Free sees 7 days; Growth and Advanced choose 7, 30 or 90 days (`analytics_days`). The score breakdown is Growth+ (`lead_scoring`, D-036) and the source-by-source attribution table is Advanced (`attribution`, "attribution-lite" in §5); both show a gentle "see plans" line instead. Lite mode replaces the chart with sentences and CSS bars. Chart colours are three categorical tokens (`--chart-1..3`), validated for colour-blind separation in light and dark, with a legend and a table view so colour is never the only cue.
+
+## D-053 · NPS on Today at day 7 and day 30 (M6)
+
+The prompt (0–10 plus an optional reason) appears on Today once the user is 7 and then 30 days past sign-up, and stops once they answer or press "Not now" after that milestone (recorded as `feedback` or an `nps_dismissed` event). If day 7 was missed, only the latest due milestone is asked.

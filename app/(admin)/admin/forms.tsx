@@ -11,6 +11,7 @@ import {
   resumeOrgEmail,
   saveAiControls,
   saveEmailControls,
+  saveExchangeRate,
   saveSignupSettings,
   type AdminState,
 } from "./actions";
@@ -191,5 +192,28 @@ export function ResumeEmailButton({ orgId }: { orgId: string }) {
       </Button>
       {msg ? <span className="text-sm text-muted">{msg}</span> : null}
     </span>
+  );
+}
+
+export function ExchangeRateForm({ rate }: { rate: number | null }) {
+  const [state, action, pending] = useActionState<AdminState, FormData>(saveExchangeRate, {});
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="gbpPerUsd">£ per $1 (for cost tiles)</Label>
+        <Input
+          id="gbpPerUsd"
+          name="gbpPerUsd"
+          inputMode="decimal"
+          defaultValue={rate ?? ""}
+          placeholder="e.g. today's rate"
+          className="w-40"
+        />
+      </div>
+      <Button type="submit" variant="outline" disabled={pending}>
+        Save rate
+      </Button>
+      <Status state={state} />
+    </form>
   );
 }
