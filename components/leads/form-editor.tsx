@@ -6,7 +6,8 @@ import { Check, Copy, Download, ExternalLink } from "lucide-react";
 import { saveForm, type LeadActionState } from "@/app/(app)/[org]/_actions/leads";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
-import { Label, Switch } from "@/components/ui/primitives";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { FORM_ACCENTS } from "@/lib/leads/forms";
 import type { FieldMode, FormFields } from "@/lib/leads/validation";
 
@@ -178,7 +179,7 @@ export function FormEditor({
         </p>
       ) : null}
       {!disabled ? (
-        <Button type="submit" disabled={pending} className="self-start">
+        <Button type="submit" loading={pending} className="self-start">
           {pending ? "Saving…" : formId ? "Save changes" : "Create form"}
         </Button>
       ) : null}

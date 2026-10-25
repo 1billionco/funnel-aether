@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/primitives";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
+import { LinkPending } from "./link-pending";
 import { MOBILE_TABS, PRIMARY_NAV, SECONDARY_NAV } from "./nav";
 
 export function MobileNav({ slug, pending }: { slug: string; pending: number }) {
@@ -36,6 +37,7 @@ export function MobileNav({ slug, pending }: { slug: string; pending: number }) 
           >
             <Icon className="size-5" aria-hidden />
             {item.label}
+            <LinkPending className="absolute bottom-1.5 left-1/2 -translate-x-1/2" />
             {item.id === "review" && pending > 0 ? (
               <span
                 className="absolute top-2 left-1/2 ml-2 rounded-full bg-amber px-1.5 font-mono text-[11px] leading-4 text-on-amber"
@@ -69,6 +71,7 @@ export function MobileNav({ slug, pending }: { slug: string; pending: number }) 
                   >
                     <Icon className="size-5 text-muted" aria-hidden />
                     {item.label}
+                    <LinkPending className="ml-auto" />
                   </Link>
                 </li>
               );

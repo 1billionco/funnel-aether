@@ -66,7 +66,6 @@ export type ServiceMode = "live" | "mock" | "off";
 export interface ServiceStatus {
   database: ServiceMode;
   llm: ServiceMode;
-  llmFallback: ServiceMode;
   embeddings: ServiceMode;
   email: ServiceMode;
   stripe: ServiceMode;
@@ -80,7 +79,6 @@ export function services(env: Env = parseEnv()): ServiceStatus {
   return {
     database: env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? "live" : "mock",
     llm: env.ANTHROPIC_API_KEY ? "live" : "mock",
-    llmFallback: env.GEMINI_API_KEY ? "live" : "off",
     embeddings: env.VOYAGE_API_KEY ? "live" : "mock",
     email: env.RESEND_API_KEY && env.EMAIL_FROM_DOMAIN ? "live" : "mock",
     stripe: env.STRIPE_SECRET_KEY ? "live" : "mock",

@@ -1,7 +1,7 @@
 import { Flame, Snowflake, Thermometer } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Tooltip } from "@/components/ui/primitives";
+import { Tooltip } from "@/components/ui/tooltip";
 
 export type Band = "hot" | "warm" | "cold";
 

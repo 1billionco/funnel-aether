@@ -5,7 +5,7 @@ import { advanceSetup, saveBrandQuestionnaire } from "@/app/(app)/[org]/_actions
 import { Wordmark } from "@/components/app/wordmark";
 import { QuestionnaireForm } from "@/components/brand/questionnaire-form";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/primitives";
+import { Progress } from "@/components/ui/progress";
 import { getPrimaryBrand } from "@/lib/brands";
 import { requireOrg } from "@/lib/auth/session";
 import {

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { ServiceSupabase } from "@/lib/db/service";
+import { campaignStats } from "@/lib/campaigns/queries";
 import { dispatchDueSends } from "@/lib/email/dispatch";
 import { applyEmailEvent } from "@/lib/email/events";
 import { MockEmailProvider, mockOutbox } from "@/lib/email/provider";
@@ -321,5 +322,11 @@ describe("campaign privacy (RLS)", () => {
     expect(claim.error?.message).toMatch(/permission denied/);
     const unsub = await b.client.rpc("unsubscribe_lead", { p_token: crypto.randomUUID() });
     expect(unsub.error?.message).toMatch(/permission denied/);
+
+    // Totals are counted in SQL, and RLS still applies: other businesses count zero.
+    const stats = await campaignStats(b.client as never, b.org.id, [cid]);
+    expect(stats.get(cid)).toEqual({ sent: 1, clicked: 0, bounced: 0, enrolled: 1 });
+    const peek = await campaignStats(a.client as never, b.org.id, [cid]);
+    expect(peek.get(cid)).toEqual({ sent: 0, clicked: 0, bounced: 0, enrolled: 0 });
   });
 });

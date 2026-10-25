@@ -1693,6 +1693,16 @@ export type Database = {
           document_count: number;
         }[];
       };
+      campaign_stats: {
+        Args: { p_ids: string[]; p_org: string };
+        Returns: {
+          bounced: number;
+          campaign_id: string;
+          clicked: number;
+          enrolled: number;
+          sent: number;
+        }[];
+      };
       capture_lead: {
         Args: {
           p_actor: string;

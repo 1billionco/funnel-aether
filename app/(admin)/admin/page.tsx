@@ -47,7 +47,6 @@ export default async function AdminPage() {
         .order("email_paused_at", { ascending: false }),
       loadGuardrails(db),
     ]);
-  const blend = stats.fastPct;
   const spent = stats.spentUsd;
 
   return (
@@ -203,10 +202,7 @@ export default async function AdminPage() {
               ${Number(settings?.ai_daily_budget_usd ?? 0).toFixed(2)}
             </span>
             {stats.breached ? " · Budget reached: generation paused until tomorrow (UTC)." : ""}
-            {settings?.ai_kill_switch ? " · Kill switch is ON." : ""} · Router blend (7 days):{" "}
-            {blend === null
-              ? "no drafts yet"
-              : `${blend}% fast / ${100 - blend}% smart (target ≈ 85/15)`}
+            {settings?.ai_kill_switch ? " · Kill switch is ON." : ""}
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { Wordmark } from "@/components/app/wordmark";
 import { CreateOrgForm } from "@/components/onboarding/create-org-form";
-import { Progress } from "@/components/ui/primitives";
+import { Progress } from "@/components/ui/progress";
 import { INVITE_COOKIE } from "@/lib/auth/invite-cookie";
 import { getMemberships, requireUser } from "@/lib/auth/session";
 import { getSignupMode } from "@/lib/auth/signup-mode";

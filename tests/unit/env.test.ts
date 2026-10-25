@@ -8,7 +8,6 @@ describe("env", () => {
     expect(services(env)).toEqual({
       database: "mock",
       llm: "mock",
-      llmFallback: "off",
       embeddings: "mock",
       email: "mock",
       stripe: "mock",

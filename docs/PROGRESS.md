@@ -134,3 +134,16 @@ See `docs/SECURITY_AUDIT.md`. Fixed: invite-code guessing through the Data API, 
 **Tests:** unit 185 · db 70 · e2e 59 + 2 viewport skips.
 
 **Joshua to do:** apply migration `20261028000100_analytics.sql`; in `/admin`, enter today's £ per $ rate so cost tiles show pounds.
+
+## Phase 1 — Speed and loading feedback (done)
+
+**Built**
+
+- Loading feedback everywhere (D-054): skeleton screens for every app section and setup step, a top progress bar on navigation, a pulsing dot on the nav link being loaded (sidebar and mobile), spinners plus double-click protection on submit buttons, friendly error and not-found screens.
+- Fewer database waits (D-055, D-056): the org check runs in parallel with the auth check, Today's queries run in one wave, and campaign totals, lead bands and the router blend are counted in SQL. Measured locally: Today went from 6 sequential database waits to 2, and other pages from 4 to 2–3. Each wait is about 80 ms in production (US functions, London database), so Today should be about 0.3 s faster.
+- Less JavaScript (D-057), compressed: public lead form 200 → 171 KB, sign-in 205 → 178 KB, Leads 277 → 218 KB; zod no longer loads on Brand. Today and Review are up about 6 KB (215 and 226 KB) because they now carry the progress bar and error screens.
+- Removed the misleading Gemini status and the duplicate router-blend line (D-058).
+
+**Tests:** unit 185 · db 70 · e2e 63 + 2 viewport skips (new: loading states).
+
+**Joshua to do:** apply migration `20261029000100_aggregates.sql` after the three M4–M6 migrations.

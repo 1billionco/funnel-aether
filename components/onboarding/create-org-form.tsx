@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { createOrganization, type CreateOrgState } from "@/app/onboarding/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/primitives";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 const MARKETS = [
@@ -97,7 +97,7 @@ export function CreateOrgForm({ askForInvite }: { askForInvite: boolean }) {
         </p>
       ) : null}
 
-      <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto sm:self-end">
+      <Button type="submit" size="lg" loading={pending} className="w-full sm:w-auto sm:self-end">
         {pending ? "Setting up…" : "Continue"}
       </Button>
     </form>

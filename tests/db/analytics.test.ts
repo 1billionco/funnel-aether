@@ -78,6 +78,8 @@ describe("org analytics", () => {
     };
     expect(bd.daily.reduce((s, d) => s + Number(d.n), 0)).toBe(2);
     expect(bd.attribution).toEqual([{ origin: "instagram", leads: 2, customers: 1 }]);
+    const bands = (breakdown as { bands: Record<string, number> }).bands;
+    expect(bands.hot + bands.warm + bands.cold).toBe(2);
   });
 });
 

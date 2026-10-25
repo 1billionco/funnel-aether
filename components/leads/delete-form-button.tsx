@@ -5,7 +5,7 @@ import { Trash2 } from "lucide-react";
 
 import { deleteForm } from "@/app/(app)/[org]/_actions/leads";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/primitives";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 
 export function DeleteFormButton({ slug, id }: { slug: string; id: string }) {
   const [pending, start] = useTransition();
@@ -23,7 +23,7 @@ export function DeleteFormButton({ slug, id }: { slug: string; id: string }) {
         <div className="flex flex-wrap gap-2">
           <Button
             variant="danger"
-            disabled={pending}
+            loading={pending}
             onClick={() => start(() => void deleteForm(slug, id))}
           >
             {pending ? "Deleting…" : "Delete form"}

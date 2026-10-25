@@ -1,7 +1,7 @@
 import { Lightbulb } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/primitives";
+import { Progress } from "@/components/ui/progress";
 
 export function QualityCard({ score, tips }: { score: number; tips: string[] }) {
   const label = score >= 70 ? "Strong" : score >= 40 ? "Getting there" : "Just starting";

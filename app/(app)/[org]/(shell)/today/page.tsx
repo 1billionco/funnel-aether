@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StateBlock } from "@/components/ui/misc";
 import { requireOrg } from "@/lib/auth/session";
-import { getPrimaryBrand } from "@/lib/brands";
 import { coreLoop } from "@/lib/core-loop";
 import { limit } from "@/lib/credits/plans";
 import { greeting, longDate } from "@/lib/format";
@@ -27,12 +26,14 @@ export default async function TodayPage({ params }: PageProps<"/[org]/today">) {
   const { org, db, user } = await requireOrg(slug);
   void db.rpc("touch_org_activity", { p_org: org.id });
 
-  const brand = await getPrimaryBrand(db, org.id);
-  const input = await getCoreLoopInput(db, org.id, brand);
-  const loop = coreLoop(input);
-  const hot = await recentHotLeads(db, org.id);
   const svc = createSupabaseServiceClient();
-  const npsMilestone = svc ? npsDue(user.created_at, await npsResponses(svc, user.id)) : null;
+  const [input, hot, answered] = await Promise.all([
+    getCoreLoopInput(db, org.id),
+    recentHotLeads(db, org.id),
+    svc ? npsResponses(svc, user.id) : null,
+  ]);
+  const loop = coreLoop(input);
+  const npsMilestone = answered ? npsDue(user.created_at, answered) : null;
   const firstName = ((user.user_metadata?.full_name as string | undefined) ?? "").split(" ")[0];
 
   return (

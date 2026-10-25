@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { LogOut } from "lucide-react";
 
 import { signOut } from "@/app/(auth)/actions";
-import { DropdownMenuItem } from "@/components/ui/primitives";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 /**
  * Calls the sign-out action directly. A <form> inside the menu doesn't work:

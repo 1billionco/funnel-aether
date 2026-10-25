@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { TONE_SLIDERS, type ToneSliders } from "@/lib/brand-voice/tone";
+
 export const marketSchema = z.enum(["UK", "NG"], {
   message: "Choose where your business is based.",
 });
@@ -38,15 +40,8 @@ export const toneSlidersSchema = z.object({
   playful_serious: slider,
   concise_detailed: slider,
   bold_reassuring: slider,
-});
-export type ToneSliders = z.infer<typeof toneSlidersSchema>;
-
-export const TONE_SLIDERS: { key: keyof ToneSliders; left: string; right: string }[] = [
-  { key: "formal_casual", left: "Formal", right: "Casual" },
-  { key: "playful_serious", left: "Playful", right: "Serious" },
-  { key: "concise_detailed", left: "Concise", right: "Detailed" },
-  { key: "bold_reassuring", left: "Bold", right: "Reassuring" },
-];
+}) satisfies z.ZodType<ToneSliders>;
+export type { ToneSliders };
 
 const optionalUrl = z
   .string()

@@ -1,11 +1,15 @@
+"use client";
+
 import * as React from "react";
+import { useFormStatus } from "react-dom";
 import { Slot } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-input font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-input font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 aria-busy:opacity-80 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -30,16 +34,50 @@ const buttonVariants = cva(
 );
 
 type ButtonProps = React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & { asChild?: boolean };
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean;
+    /** Shows a spinner and blocks repeat clicks. Submit buttons get this automatically while their form is sending. */
+    loading?: boolean;
+  };
 
-function Button({ className, variant, size, asChild = false, ...props }: ButtonProps) {
-  const Comp = asChild ? Slot.Root : "button";
+function Button({
+  className,
+  variant,
+  size,
+  asChild = false,
+  loading,
+  children,
+  ...props
+}: ButtonProps) {
+  const form = useFormStatus();
+  const busy = loading ?? (props.type === "submit" && form.pending);
+  if (asChild) {
+    return (
+      <Slot.Root
+        data-slot="button"
+        className={cn(buttonVariants({ variant, size }), className)}
+        {...props}
+      >
+        {children}
+      </Slot.Root>
+    );
+  }
   return (
-    <Comp
+    <button
       data-slot="button"
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(
+        buttonVariants({ variant, size }),
+        // While busy, the spinner replaces the button's own icon.
+        busy && "[&>svg:not(:first-child)]:hidden",
+        className,
+      )}
       {...props}
-    />
+      disabled={props.disabled || busy}
+      aria-busy={busy || undefined}
+    >
+      {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+      {children}
+    </button>
   );
 }
 

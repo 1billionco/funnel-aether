@@ -18,8 +18,10 @@ import {
 } from "@/app/(app)/[org]/_actions/campaigns";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
-import { Label, Switch } from "@/components/ui/primitives";
-import { DELAY_OPTIONS, type Audience } from "@/lib/campaigns/rules";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { DELAY_OPTIONS } from "@/lib/campaigns/labels";
+import type { Audience } from "@/lib/campaigns/rules";
 
 const BAND_OPTIONS = [
   { value: "hot", label: "Hot" },
@@ -179,7 +181,7 @@ export function CampaignDetailsForm({
         </p>
       ) : null}
       {!disabled ? (
-        <Button type="submit" disabled={pending} className="self-start">
+        <Button type="submit" loading={pending} className="self-start">
           {pending ? "Saving…" : campaignId ? "Save details" : "Create campaign"}
         </Button>
       ) : null}
@@ -244,7 +246,7 @@ export function StepControls({
           variant="ghost"
           size="sm"
           aria-label={`Remove email ${position}`}
-          disabled={pending}
+          loading={pending}
           onClick={() =>
             start(async () => {
               const r = await removeStep(slug, campaignId, stepId);
@@ -320,7 +322,8 @@ export function AddStepForm({
           ) : null}
           <Button
             variant="outline"
-            disabled={pending || !draftId}
+            disabled={!draftId}
+            loading={pending}
             onClick={() =>
               start(async () => {
                 const r = await addStep(slug, campaignId, draftId, delay);
@@ -385,14 +388,15 @@ export function CampaignActions({
         {status === "active" ? (
           <Button
             variant="outline"
-            disabled={pending}
+            loading={pending}
             onClick={() => start(async () => setResult(await pauseCampaign(slug, campaignId)))}
           >
             <Pause /> Pause sending
           </Button>
         ) : status !== "completed" ? (
           <Button
-            disabled={pending || shown.length > 0}
+            disabled={shown.length > 0}
+            loading={pending}
             onClick={() => start(async () => setResult(await activateCampaign(slug, campaignId)))}
           >
             <Play /> {status === "paused" ? "Resume campaign" : "Start campaign"}
@@ -402,7 +406,7 @@ export function CampaignActions({
           <Button
             variant="ghost"
             className="text-danger-fg"
-            disabled={pending}
+            loading={pending}
             onClick={() =>
               start(async () => setResult((await deleteCampaign(slug, campaignId)) ?? null))
             }
@@ -454,7 +458,7 @@ export function EnrollLeadControl({
         </select>
         <Button
           variant="outline"
-          disabled={pending}
+          loading={pending}
           onClick={() => start(async () => setMsg(await enrollLead(slug, id, leadId)))}
         >
           Add

@@ -10,7 +10,9 @@ import {
 import { setLiteMode } from "@/app/(app)/[org]/_actions/account";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label, Select, Switch } from "@/components/ui/primitives";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 
 function Status({ state }: { state: SettingsState }) {
   if (!state.message) return null;

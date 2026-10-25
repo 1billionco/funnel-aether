@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, MinusCircle, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Tooltip } from "@/components/ui/primitives";
+import { Tooltip } from "@/components/ui/tooltip";
 
 export interface MatchReason {
   positive: boolean;

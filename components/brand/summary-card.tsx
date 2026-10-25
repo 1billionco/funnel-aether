@@ -8,7 +8,7 @@ import { approveBrandSummary, generateBrandSummary } from "@/app/(app)/[org]/_ac
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
-import { Label } from "@/components/ui/primitives";
+import { Label } from "@/components/ui/label";
 
 /**
  * AI proposes the brand summary; the owner edits and approves it. Only an

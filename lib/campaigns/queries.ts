@@ -86,27 +86,15 @@ export async function campaignStats(db: Db, orgId: string, campaignIds: string[]
     { sent: number; clicked: number; bounced: number; enrolled: number }
   >();
   if (!campaignIds.length) return stats;
-  const [{ data: sends }, { data: enrolments }] = await Promise.all([
-    db
-      .from("sends")
-      .select("campaign_id, status, clicked_at")
-      .eq("org_id", orgId)
-      .in("campaign_id", campaignIds)
-      .limit(10_000),
-    db
-      .from("campaign_enrollments")
-      .select("campaign_id")
-      .eq("org_id", orgId)
-      .in("campaign_id", campaignIds)
-      .limit(10_000),
-  ]);
+  // Counted in the database (campaign_stats, RLS applies) rather than in JS.
+  const { data } = await db.rpc("campaign_stats", { p_org: orgId, p_ids: campaignIds });
   for (const id of campaignIds) stats.set(id, { sent: 0, clicked: 0, bounced: 0, enrolled: 0 });
-  for (const s of sends ?? []) {
-    const row = stats.get(s.campaign_id)!;
-    if (["sent", "delivered", "bounced", "complained"].includes(s.status)) row.sent++;
-    if (s.clicked_at) row.clicked++;
-    if (s.status === "bounced") row.bounced++;
-  }
-  for (const e of enrolments ?? []) stats.get(e.campaign_id)!.enrolled++;
+  for (const r of data ?? [])
+    stats.set(r.campaign_id, {
+      sent: Number(r.sent),
+      clicked: Number(r.clicked),
+      bounced: Number(r.bounced),
+      enrolled: Number(r.enrolled),
+    });
   return stats;
 }

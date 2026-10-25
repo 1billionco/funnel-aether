@@ -41,7 +41,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Kbd, Metric } from "@/components/ui/misc";
-import { Dialog, DialogContent, Label } from "@/components/ui/primitives";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { CHANNEL_LABELS, OUTPUT_TYPES, type Channel, type OutputType } from "@/lib/ai/output-types";
 import { wordDiff } from "@/lib/diff";
@@ -390,6 +391,7 @@ export function DraftDetail({
             variant="approve"
             onClick={approve}
             disabled={!!pending || regenerating}
+            loading={pending === "approve"}
             aria-keyshortcuts="a"
           >
             <Check /> {editing && dirty ? "Save and approve" : "Approve"}{" "}
@@ -406,6 +408,7 @@ export function DraftDetail({
             <Button
               variant="outline"
               disabled={!dirty || !!pending}
+              loading={pending === "save"}
               onClick={async () => {
                 setPending("save");
                 const r = await saveDraftEdit(slug, draft.id, editPayload());
@@ -620,7 +623,7 @@ export function DraftDetail({
               <Button type="button" variant="ghost" onClick={() => setRejectOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="danger" disabled={pending === "reject"}>
+              <Button type="submit" variant="danger" loading={pending === "reject"}>
                 Reject
               </Button>
             </div>

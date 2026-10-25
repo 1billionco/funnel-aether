@@ -47,23 +47,26 @@ export const getMemberships = cache(async () => {
  * leaks nothing about other tenants.
  */
 export const requireOrg = cache(async (slug: string) => {
-  const session = await requireUser(`/${slug}/today`);
-  const { db, user } = session;
-  const { data: org } = await db
-    .from("organizations")
-    .select("*")
-    .eq("slug", slug)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (!org) notFound();
-  const { data: membership } = await db
-    .from("memberships")
-    .select("role")
-    .eq("org_id", org.id)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  // The org read runs alongside the auth check rather than after it: the
+  // database verifies the same JWT itself, so a bad token just returns no row.
+  // One round trip instead of three (London DB, US functions: ~80ms each).
+  const db = await createSupabaseServerClient();
+  const [session, { data }] = await Promise.all([
+    requireUser(`/${slug}/today`),
+    db
+      ? db
+          .from("organizations")
+          .select("*, memberships(role, user_id)")
+          .eq("slug", slug)
+          .is("deleted_at", null)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  if (!data) notFound();
+  const { memberships, ...org } = data;
+  const membership = memberships.find((m) => m.user_id === session.user.id);
   if (!membership) notFound();
-  return { ...session, org, role: membership.role as MemberRole };
+  return { ...session, org: org as Org, role: membership.role as MemberRole };
 });
 
 export function canEdit(role: MemberRole) {

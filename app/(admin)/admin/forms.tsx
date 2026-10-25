@@ -4,7 +4,8 @@ import { useActionState, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label, Select } from "@/components/ui/primitives";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 
 import {
   createInvite,
@@ -49,7 +50,7 @@ export function SignupSettingsForm({ mode, maxOrgs }: { mode: string; maxOrgs: n
         </div>
       </div>
       <Status state={state} />
-      <Button type="submit" variant="outline" disabled={pending} className="self-start">
+      <Button type="submit" variant="outline" loading={pending} className="self-start">
         Save
       </Button>
     </form>
@@ -92,7 +93,7 @@ export function CreateInviteForm() {
         </div>
       </div>
       <Status state={state} />
-      <Button type="submit" disabled={pending} className="self-start">
+      <Button type="submit" loading={pending} className="self-start">
         Create invite
       </Button>
     </form>
@@ -122,7 +123,7 @@ export function AiControlsForm({ killSwitch, budget }: { killSwitch: boolean; bu
         </div>
       </div>
       <Status state={state} />
-      <Button type="submit" variant="outline" disabled={pending} className="self-start">
+      <Button type="submit" variant="outline" loading={pending} className="self-start">
         Save
       </Button>
     </form>
@@ -170,7 +171,7 @@ export function EmailControlsForm({
         </div>
       </div>
       <Status state={state} />
-      <Button type="submit" variant="outline" disabled={pending} className="self-start">
+      <Button type="submit" variant="outline" loading={pending} className="self-start">
         Save
       </Button>
     </form>
@@ -185,7 +186,7 @@ export function ResumeEmailButton({ orgId }: { orgId: string }) {
       <Button
         size="sm"
         variant="outline"
-        disabled={pending}
+        loading={pending}
         onClick={() => start(async () => setMsg((await resumeOrgEmail(orgId)).message ?? null))}
       >
         Resume sending
@@ -210,7 +211,7 @@ export function ExchangeRateForm({ rate }: { rate: number | null }) {
           className="w-40"
         />
       </div>
-      <Button type="submit" variant="outline" disabled={pending}>
+      <Button type="submit" variant="outline" loading={pending}>
         Save rate
       </Button>
       <Status state={state} />

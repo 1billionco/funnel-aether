@@ -37,11 +37,19 @@ export async function loadGuardrails(db: ServiceSupabase, now = new Date()) {
   const since90 = new Date(now.getTime() - 90 * DAY).toISOString();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 
+  const tierCount = (tier: "fast" | "smart") =>
+    db
+      .from("drafts")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", since30)
+      .eq("tier", tier);
+
   const [
     { data: orgRows },
     { data: rollup },
     { data: settings },
-    { data: tiers },
+    { count: fastTier },
+    { count: smartTier },
     { data: npsRows },
     { data: feedback },
   ] = await Promise.all([
@@ -52,12 +60,8 @@ export async function loadGuardrails(db: ServiceSupabase, now = new Date()) {
       .limit(10_000),
     db.rpc("admin_rollup", { p_since: since90 }),
     db.from("app_settings").select("gbp_per_usd").eq("id", true).single(),
-    db
-      .from("drafts")
-      .select("tier")
-      .gte("created_at", since30)
-      .not("tier", "is", null)
-      .limit(20_000),
+    tierCount("fast"),
+    tierCount("smart"),
     db.from("feedback").select("score").eq("kind", "nps").gte("created_at", since90).limit(5000),
     db
       .from("feedback")
@@ -116,8 +120,7 @@ export async function loadGuardrails(db: ServiceSupabase, now = new Date()) {
       e.name === "subscription_cancelled" && e.first_at >= monthStart && !demoIds.has(e.org_id),
   ).length;
   const churn = monthlyChurn(paidNow + cancelledThisMonth, cancelledThisMonth);
-  const fast = (tiers ?? []).filter((t) => t.tier === "fast").length;
-  const blend = routerBlend(fast, (tiers ?? []).length - fast);
+  const blend = routerBlend(fastTier ?? 0, smartTier ?? 0);
   const rates = approvalRates(
     counts.get("draft_generated") ?? 0,
     counts.get("draft_approved") ?? 0,

@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { Kbd, Metric, Skeleton, StateBlock } from "@/components/ui/misc";
-import { Label } from "@/components/ui/primitives";
+import { Label } from "@/components/ui/label";
 import { services } from "@/lib/env";
 
 import { InteractiveShowcase } from "./interactive";

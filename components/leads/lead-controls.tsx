@@ -12,13 +12,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { STATUS_LABELS } from "@/lib/leads/labels";
 import { Textarea } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTrigger,
-  Label,
-} from "@/components/ui/primitives";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 
 const selectClass =
   "h-11 w-full rounded-input border border-line bg-surface px-3 text-base text-ink disabled:opacity-50";
@@ -86,7 +81,7 @@ export function NoteForm({ slug, id }: { slug: string; id: string }) {
         aria-invalid={!!state.errors?.note || undefined}
       />
       {state.errors?.note ? <p className="text-sm text-danger-fg">{state.errors.note}</p> : null}
-      <Button type="submit" size="sm" variant="outline" disabled={pending} className="self-start">
+      <Button type="submit" size="sm" variant="outline" loading={pending} className="self-start">
         Save note
       </Button>
     </form>
@@ -110,7 +105,7 @@ export function DeleteLeadButton({ slug, id, name }: { slug: string; id: string;
         <div className="flex flex-wrap gap-2">
           <Button
             variant="danger"
-            disabled={pending}
+            loading={pending}
             onClick={() =>
               start(async () => {
                 const r = await deleteLead(slug, id);

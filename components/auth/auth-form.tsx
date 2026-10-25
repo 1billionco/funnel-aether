@@ -13,7 +13,7 @@ import {
 } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/primitives";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 type Mode = "sign-in" | "sign-up";
@@ -206,7 +206,7 @@ export function AuthForm({
           </p>
         ) : null}
 
-        <Button type="submit" disabled={pending} className="w-full">
+        <Button type="submit" loading={pending} className="w-full">
           {pending
             ? "Please wait…"
             : method === "link"

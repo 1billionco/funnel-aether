@@ -45,7 +45,7 @@ export default async function AnalyticsPage({
   );
   const prevFrom = new Date(from.getTime() - days * DAY);
 
-  const [cur, prev, breakdown, bands, { data: summaries }] = await Promise.all([
+  const [cur, prev, breakdown, { data: summaries }] = await Promise.all([
     db.rpc("org_metrics", { p_org: org.id, p_from: from.toISOString(), p_to: now.toISOString() }),
     db.rpc("org_metrics", {
       p_org: org.id,
@@ -53,12 +53,6 @@ export default async function AnalyticsPage({
       p_to: from.toISOString(),
     }),
     db.rpc("org_lead_breakdown", { p_org: org.id, p_from: from.toISOString() }),
-    db
-      .from("leads")
-      .select("score_band")
-      .eq("org_id", org.id)
-      .gte("created_at", from.toISOString())
-      .limit(10_000),
     db
       .from("weekly_summaries")
       .select("id, week_start, headline, anomalies")
@@ -71,12 +65,12 @@ export default async function AnalyticsPage({
   const b = (breakdown.data ?? { daily: [], attribution: [] }) as {
     daily: { day: string; source: "form" | "manual" | "import"; n: number }[];
     attribution: { origin: string; leads: number; customers: number }[];
+    bands?: { hot: number; warm: number; cold: number };
   };
   const series = toDaySeries(b.daily, from, days);
   const anomalies = detectAnomalies(m, p);
   const period = days === 7 ? "In the last 7 days" : `In the last ${days} days`;
-  const bandCounts = { hot: 0, warm: 0, cold: 0 };
-  for (const r of bands.data ?? []) bandCounts[r.score_band]++;
+  const bandCounts = b.bands ?? { hot: 0, warm: 0, cold: 0 };
 
   const tiles: { label: string; value: number; before: number; note?: string }[] = [
     { label: "New leads", value: m.leads, before: p.leads },

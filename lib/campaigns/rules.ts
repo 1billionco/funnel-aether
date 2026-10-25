@@ -105,13 +105,3 @@ export function activationBlockers(i: ActivationInput): string[] {
   if (i.globalSendingPaused) out.push("Email sending is paused for maintenance. Try again later.");
   return out;
 }
-
-/** Delay presets shown in the builder (hours). */
-export const DELAY_OPTIONS = [
-  { hours: 0, label: "Straight away" },
-  { hours: 24, label: "1 day later" },
-  { hours: 48, label: "2 days later" },
-  { hours: 72, label: "3 days later" },
-  { hours: 168, label: "1 week later" },
-  { hours: 336, label: "2 weeks later" },
-] as const;

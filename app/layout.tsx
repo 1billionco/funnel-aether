@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 
-import { TooltipProvider } from "@/components/ui/primitives";
+import { Suspense } from "react";
+
+import { NavigationProgress } from "@/components/app/navigation-progress";
 import { isLiteMode } from "@/lib/lite-mode.server";
 import "./globals.css";
 
@@ -48,7 +50,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-dvh">
-        <TooltipProvider>{children}</TooltipProvider>
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
+        {children}
       </body>
     </html>
   );

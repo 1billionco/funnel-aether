@@ -6,7 +6,8 @@ import { MessageSquarePlus } from "lucide-react";
 import { submitFeedback, type FeedbackState } from "@/app/(app)/[org]/_actions/account";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogTrigger, Label } from "@/components/ui/primitives";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 
 export function FeedbackButton({ slug }: { slug: string }) {
   const [state, action, pending] = useActionState<FeedbackState, FormData>(
@@ -56,7 +57,7 @@ export function FeedbackButton({ slug }: { slug: string }) {
                 {state.message}
               </p>
             ) : null}
-            <Button type="submit" disabled={pending} className="self-end">
+            <Button type="submit" loading={pending} className="self-end">
               {pending ? "Sending…" : "Send"}
             </Button>
           </form>

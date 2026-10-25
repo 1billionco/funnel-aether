@@ -6,8 +6,9 @@ import { useActionState } from "react";
 import type { BrandFormState } from "@/app/(app)/[org]/_actions/brand";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
-import { Label, Slider } from "@/components/ui/primitives";
-import { TONE_SLIDERS, type ToneSliders } from "@/lib/validation/org";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { TONE_SLIDERS, type ToneSliders } from "@/lib/brand-voice/tone";
 
 export interface BrandValues {
   offer: string | null;
@@ -246,7 +247,7 @@ export function QuestionnaireForm({
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         {secondary}
-        <Button type="submit" size="lg" disabled={pending}>
+        <Button type="submit" size="lg" loading={pending}>
           {pending ? "Saving…" : submitLabel}
         </Button>
       </div>

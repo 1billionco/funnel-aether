@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Wordmark } from "@/components/app/wordmark";
 import { cn } from "@/lib/utils";
 
+import { LinkPending } from "./link-pending";
 import { PRIMARY_NAV, SECONDARY_NAV, type NavItem } from "./nav";
 
 function NavLink({ item, slug, badge }: { item: NavItem; slug: string; badge?: number }) {
@@ -25,6 +26,7 @@ function NavLink({ item, slug, badge }: { item: NavItem; slug: string; badge?: n
     >
       <Icon className="size-4 shrink-0" aria-hidden />
       <span className="flex-1">{item.label}</span>
+      <LinkPending />
       {badge ? (
         <span
           className="rounded-full bg-amber px-2 py-0.5 font-mono text-xs text-on-amber"

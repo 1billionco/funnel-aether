@@ -205,3 +205,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Navigation progress bar: grows quickly, then slows; never quite finishes until the page arrives. */
+@keyframes nav-progress {
+  from {
+    transform: scaleX(0.05);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
+}

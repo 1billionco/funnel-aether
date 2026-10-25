@@ -12,17 +12,12 @@ import {
 } from "@/app/(app)/[org]/_actions/brand-docs";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
-import {
-  Checkbox,
-  Label,
-  Select,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/primitives";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DOC_TYPE_LABELS, DOC_TYPES, type DocType } from "@/lib/brand-voice/quality";
-import { createSupabaseBrowserClient } from "@/lib/db/browser";
+import { uploadToSignedUrl } from "@/lib/storage/signed-upload";
 
 const ACCEPT =
   ".pdf,.docx,.txt,.md,.markdown,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv";
@@ -97,14 +92,8 @@ export function SampleUploader({
         keepOriginal: keep,
       });
       if (!start.ok || !start.data) return start;
-      const supabase = createSupabaseBrowserClient();
-      if (!supabase) return { ok: false, message: "Uploads aren't available on this server." };
-      const { error } = await supabase.storage
-        .from("brand-docs")
-        .uploadToSignedUrl(start.data.path, start.data.token, file, {
-          contentType: file.type || undefined,
-        });
-      if (error)
+      const { ok } = await uploadToSignedUrl("brand-docs", start.data.path, start.data.token, file);
+      if (!ok)
         return { ok: false, message: "The upload failed. Check your connection and try again." };
       return finalizeUpload(slug, start.data.documentId);
     });
@@ -161,7 +150,7 @@ export function SampleUploader({
           Keep the original file (otherwise we delete it once we&apos;ve read it)
         </label>
         <Status {...result} />
-        <Button onClick={upload} disabled={pending || !file} className="self-start">
+        <Button onClick={upload} disabled={!file} loading={pending} className="self-start">
           {pending ? "Uploading…" : "Upload"}
         </Button>
       </TabsContent>
@@ -204,7 +193,7 @@ export function SampleUploader({
             </div>
           </div>
           <Status {...result} />
-          <Button type="submit" disabled={pending} className="self-start">
+          <Button type="submit" loading={pending} className="self-start">
             {pending ? "Adding…" : "Add text"}
           </Button>
         </form>
@@ -234,7 +223,7 @@ export function SampleUploader({
             </p>
           </div>
           <Status {...result} />
-          <Button type="submit" disabled={pending} className="self-start">
+          <Button type="submit" loading={pending} className="self-start">
             {pending ? "Reading the page…" : "Import"}
           </Button>
         </form>

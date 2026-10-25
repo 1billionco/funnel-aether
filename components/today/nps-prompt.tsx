@@ -82,7 +82,7 @@ export function NpsPrompt({ slug }: { slug: string }) {
         <Button
           type="button"
           variant="ghost"
-          disabled={pending}
+          loading={pending}
           onClick={() =>
             start(async () => {
               setHidden(true);

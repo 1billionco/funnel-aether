@@ -8,7 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/primitives";
+} from "@/components/ui/dropdown-menu";
 
 import { FeedbackButton } from "./feedback-button";
 import { SignOutItem } from "./sign-out-item";

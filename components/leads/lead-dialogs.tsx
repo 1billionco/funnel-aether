@@ -13,8 +13,9 @@ import {
 } from "@/app/(app)/[org]/_actions/leads";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogTrigger, Label } from "@/components/ui/primitives";
-import { createSupabaseBrowserClient } from "@/lib/db/browser";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { uploadToSignedUrl } from "@/lib/storage/signed-upload";
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   return message ? (
@@ -73,7 +74,7 @@ export function AddLeadDialog({ slug }: { slug: string }) {
               {state.message}
             </p>
           ) : null}
-          <Button type="submit" disabled={pending} className="self-start">
+          <Button type="submit" loading={pending} className="self-start">
             {pending ? "Adding…" : "Add lead"}
           </Button>
         </form>
@@ -139,13 +140,8 @@ export function ImportDialog({ slug }: { slug: string }) {
     const start = await requestImportUpload(slug, { filename: file.name, size: file.size });
     if (!start.ok || !start.path || !start.token)
       return setPhase({ kind: "error", message: start.message ?? "We couldn't start the upload." });
-    const supabase = createSupabaseBrowserClient();
-    if (!supabase)
-      return setPhase({ kind: "error", message: "Uploads aren't available on this server." });
-    const { error } = await supabase.storage
-      .from("lead-imports")
-      .uploadToSignedUrl(start.path, start.token, file, { contentType: "text/csv" });
-    if (error)
+    const { ok } = await uploadToSignedUrl("lead-imports", start.path, start.token, file);
+    if (!ok)
       return setPhase({ kind: "error", message: "The upload didn't finish. Please try again." });
     setPhase({ kind: "working", message: "Importing…" });
     const job = await startImport(slug, { path: start.path, consentConfirmed: consent });

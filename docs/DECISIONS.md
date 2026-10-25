@@ -228,3 +228,23 @@ Free sees 7 days; Growth and Advanced choose 7, 30 or 90 days (`analytics_days`)
 ## D-053 · NPS on Today at day 7 and day 30 (M6)
 
 The prompt (0–10 plus an optional reason) appears on Today once the user is 7 and then 30 days past sign-up, and stops once they answer or press "Not now" after that milestone (recorded as `feedback` or an `nps_dismissed` event). If day 7 was missed, only the latest due milestone is asked.
+
+## D-054 · Every wait shows a signal (Phase 1)
+
+Each app section has a `loading.tsx` skeleton, so Next can prefetch it and show it the moment you click; a thin top bar runs from click until the new URL commits, and nav links show a pulsing dot while their page loads. Submit buttons show a spinner and block repeat clicks automatically while their form is sending (`useFormStatus`), or via `loading` for buttons driven by a transition. Errors land on a friendly screen with "Try again", a way back to Today and a reference code, never a blank page. Motion respects `prefers-reduced-motion`.
+
+## D-055 · The org check runs alongside the auth check (Phase 1)
+
+`requireOrg` reads the org (with its memberships embedded) in parallel with `auth.getUser()` rather than after it. Safe because the database verifies the same JWT itself under RLS: a bad or expired token returns no row, and the role is still taken only from the membership matching the verified user id. With functions in the US and the database in London (~80 ms per round trip), this and parallelising Today's queries took Today from 6 sequential database waits to 2.
+
+## D-056 · Count in SQL, not in JavaScript (Phase 1)
+
+Campaign totals (`campaign_stats`), the analytics hot/warm/cold split (added to `org_lead_breakdown`) and the admin router blend are now counted in the database instead of fetching up to 10,000–20,000 rows to count them in the app. Both functions are security invoker, so RLS still applies (covered by DB tests). Campaign activation still enrols up to 10,000 people per run; that equals the largest plan's contact limit, so it isn't a real cap today. Revisit if a plan ever allows more.
+
+## D-057 · Smaller pages: one file per UI primitive, no Supabase or zod in the browser (Phase 1)
+
+`components/ui/primitives.tsx` was one client module re-exporting eleven Radix primitives, and the root layout imported it for the tooltip provider, so every page shipped all of them. Each primitive is now its own file, and each tooltip brings its own provider. Browser uploads use a 30-line `fetch` that mirrors storage-js `uploadToSignedUrl` (v2.118) instead of the 66 KB Supabase client, and constants that client components need (`TONE_SLIDERS`, `DELAY_OPTIONS`) moved to zod-free modules.
+
+## D-058 · Removed misleading or duplicate status (Phase 1)
+
+The "Gemini fallback" service status is gone: no Gemini provider exists yet, so showing it "live" when a key was set was wrong. The admin header no longer repeats a 7-day router blend; the guardrail tile (30 days, with a target and status) is the one source.

@@ -8,7 +8,7 @@ import { AddLeadDialog, ImportDialog } from "@/components/leads/lead-dialogs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StateBlock, Metric } from "@/components/ui/misc";
-import { Progress } from "@/components/ui/primitives";
+import { Progress } from "@/components/ui/progress";
 import { canEdit, requireOrg } from "@/lib/auth/session";
 import { limit } from "@/lib/credits/plans";
 import { relativeTime } from "@/lib/format";
