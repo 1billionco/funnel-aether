@@ -94,6 +94,34 @@ export function ChannelPreview({
           </div>
         </div>
       );
+    case "tiktok": {
+      // The AI writes the caption, then "Video script:" and the shots to film.
+      const at = draft.body.search(/^\s*video script:/im);
+      const caption = (at >= 0 ? draft.body.slice(0, at) : draft.body).trim();
+      const script = at >= 0 ? draft.body.slice(at).replace(/^\s*video script:\s*/i, "") : "";
+      return (
+        <div
+          className={cn("grid gap-4 sm:grid-cols-[11rem_1fr]", className)}
+          data-testid="preview-tiktok"
+        >
+          <div className="relative mx-auto flex aspect-[9/16] w-44 flex-col justify-end overflow-hidden rounded-card bg-[#121212] p-3 text-white">
+            <p className="absolute inset-x-0 top-1/3 text-center text-xs text-white/60">
+              Your video
+            </p>
+            <p className="text-xs font-semibold">
+              @{brandName.replace(/[^a-z0-9._]/gi, "").toLowerCase()}
+            </p>
+            <RichText text={caption} className="mt-1 line-clamp-4 text-xs" />
+          </div>
+          {script ? (
+            <div className="rounded-card border border-line bg-surface p-4">
+              <p className="mb-2 text-sm font-medium">What to film</p>
+              <RichText text={script} className="text-sm" />
+            </div>
+          ) : null}
+        </div>
+      );
+    }
     case "web":
       return (
         <div

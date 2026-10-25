@@ -147,3 +147,14 @@ See `docs/SECURITY_AUDIT.md`. Fixed: invite-code guessing through the Data API, 
 **Tests:** unit 185 · db 70 · e2e 63 + 2 viewport skips (new: loading states).
 
 **Joshua to do:** apply migration `20261029000100_aggregates.sql` after the three M4–M6 migrations.
+
+## Phase 2 — Tester feedback: several channels at once, TikTok (done)
+
+**Built**
+
+- Create: "Where will it go?" lets you pick up to 4 places for one brief. You get one draft per place, written for it, each waiting in Review (D-060). The credit estimate covers all of them. The screen shows Free plan drafts left today and won't let you pick more places than that.
+- TikTok channel: a caption plus a 15–30 second video script, with a phone-style preview and a "What to film" panel (D-059). There's a new Nigerian template ("TikTok video for a product") and two templates that post to several places.
+
+**Tests:** unit 187 · db 70 · e2e 65 + 2 viewport skips (new: multi-channel run with credits, usage events, the daily limit and Review).
+
+**Joshua to do:** apply migration `20261030000100_tiktok_channel.sql` after `20261029000100_aggregates.sql`.

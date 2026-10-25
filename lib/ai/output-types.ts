@@ -4,7 +4,20 @@
  * long-form types run as background jobs (spec §3).
  */
 export type OutputType = "social_post" | "email" | "whatsapp" | "landing_copy" | "seo_brief";
-export type Channel = "linkedin" | "instagram" | "facebook" | "x" | "email" | "whatsapp" | "web";
+export type Channel =
+  "linkedin" | "instagram" | "facebook" | "x" | "tiktok" | "email" | "whatsapp" | "web";
+
+/** Every channel, in the order the Create screen offers them. */
+export const ALL_CHANNELS: Channel[] = [
+  "instagram",
+  "facebook",
+  "tiktok",
+  "linkedin",
+  "x",
+  "whatsapp",
+  "email",
+  "web",
+];
 
 export interface OutputSpec {
   type: OutputType;
@@ -23,8 +36,8 @@ export const OUTPUT_TYPES: Record<OutputType, OutputSpec> = {
   social_post: {
     type: "social_post",
     label: "Social post",
-    description: "LinkedIn, Instagram, Facebook or X",
-    channels: ["linkedin", "instagram", "facebook", "x"],
+    description: "Instagram, Facebook, TikTok, LinkedIn or X",
+    channels: ["instagram", "facebook", "tiktok", "linkedin", "x"],
     mode: "stream",
     maxTokens: 900,
     typicalTokens: 450,
@@ -87,6 +100,7 @@ export const CHANNEL_LABELS: Record<Channel, string> = {
   instagram: "Instagram",
   facebook: "Facebook",
   x: "X (Twitter)",
+  tiktok: "TikTok",
   email: "Email",
   whatsapp: "WhatsApp",
   web: "Website",
@@ -98,6 +112,8 @@ export const CHANNEL_LIMITS: Record<Channel, number> = {
   instagram: 2200,
   facebook: 2000,
   x: 280,
+  // Caption plus the short video script that goes with it.
+  tiktok: 4000,
   email: 6000,
   whatsapp: 1000,
   web: 12000,
@@ -113,6 +129,8 @@ export function channelGuidance(channel: Channel, market: "UK" | "NG"): string {
       return "Facebook post: conversational, 60–150 words, one call to action, at most 2 hashtags.";
     case "x":
       return "X post: under 280 characters including hashtags; one idea; one call to action.";
+    case "tiktok":
+      return "TikTok: write a short caption (under 150 characters, 3–5 hashtags at the end), then a line saying exactly 'Video script:', then a 15–30 second script for the owner to film on a phone: a hook for the first 2 seconds, 3–5 numbered scenes each with what to show and the on-screen text, and a closing call to action. No music or trend names; no claims about views or reach.";
     case "whatsapp":
       return `WhatsApp message: short lines, under 600 characters, WhatsApp formatting (*bold*, _italic_), up to 3 emojis, plain prices in ${market === "NG" ? "naira (₦)" : "pounds (£)"}, ends with a simple way to reply or order. No hashtags. No links unless the brief provides one.`;
     case "email":
@@ -129,4 +147,16 @@ export function tokensFor(spec: OutputSpec, variants: number) {
     max: Math.round(spec.maxTokens * scale),
     typical: Math.round(spec.typicalTokens * scale),
   };
+}
+
+/** What the Create screen makes: short posts and messages (one or more channels) or a long-form page. */
+export type ContentKind = "short" | "landing_copy" | "seo_brief";
+
+/** One draft per channel; four keeps Review manageable and the wait short (D-060). */
+export const MAX_CHANNELS = 4;
+
+/** The output type a channel's draft is written as. */
+export function typeFor(kind: ContentKind, channel: Channel): OutputType {
+  if (kind !== "short") return kind;
+  return channel === "email" ? "email" : channel === "whatsapp" ? "whatsapp" : "social_post";
 }

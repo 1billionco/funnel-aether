@@ -172,3 +172,59 @@ test("onboarding finishes with a first draft waiting in Review", async ({ page }
     .single();
   expect(org!.onboarding_completed_at).not.toBeNull();
 });
+
+test("one brief, several channels: a draft for each, each waiting for approval", async ({
+  page,
+}) => {
+  const t = await onboardedTenant("multichannel", "NG");
+  await signInWithPassword(page, t.email);
+  const svc = serviceClient();
+  const before = (
+    await svc.from("organizations").select("credit_balance_milli").eq("id", t.org.id).single()
+  ).data!.credit_balance_milli;
+
+  await page.goto(`/${t.org.slug}/create`);
+  const where = page.getByRole("group", { name: "Where will it go?" });
+  await expect(where.getByRole("checkbox", { name: "Instagram" })).toBeChecked();
+  await expect(where.getByText(/Your plan has 5 drafts left today/)).toBeVisible();
+  await where.getByText("WhatsApp", { exact: true }).click();
+  await where.getByText("TikTok", { exact: true }).click();
+  await expect(where.getByRole("checkbox", { name: "TikTok" })).toBeChecked();
+  await page.getByLabel("What should it achieve?").fill("Announce our weekend promo");
+  // Three drafts at the ¼-credit minimum each, shown rounded down.
+  await expect(page.getByTestId("credit-estimate")).toHaveText("0.7");
+  await expect(page.getByText(/for 3 drafts/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Generate" }).click();
+  await expect(page.getByText(/Waiting for you: 3 drafts/)).toBeVisible({ timeout: 30_000 });
+  for (const c of ["instagram", "whatsapp", "tiktok"])
+    await expect(page.getByTestId(`result-${c}`)).toBeVisible();
+  await expect(page.getByTestId("preview-tiktok").getByText("What to film")).toBeVisible();
+
+  const { data: drafts } = await svc
+    .from("drafts")
+    .select("type, channel, status")
+    .eq("org_id", t.org.id)
+    .order("channel");
+  expect(drafts).toEqual([
+    { type: "social_post", channel: "instagram", status: "pending" },
+    { type: "social_post", channel: "tiktok", status: "pending" },
+    { type: "whatsapp", channel: "whatsapp", status: "pending" },
+  ]);
+  const after = (
+    await svc.from("organizations").select("credit_balance_milli").eq("id", t.org.id).single()
+  ).data!.credit_balance_milli;
+  expect(before - after).toBe(750);
+  const { count } = await svc
+    .from("usage_events")
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", t.org.id)
+    .like("feature", "generate_%");
+  // One logged AI call per channel (each also logs its brand-sample lookup).
+  expect(count).toBe(3);
+
+  await page.getByRole("link", { name: "Open in Review" }).click();
+  await expect(
+    page.getByLabel("3 waiting for you").filter({ visible: true }).first(),
+  ).toBeVisible();
+});

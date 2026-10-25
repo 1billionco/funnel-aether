@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { parseOutput } from "@/lib/ai/output-parser";
+import { ALL_CHANNELS, OUTPUT_TYPES, typeFor } from "@/lib/ai/output-types";
 import { contentRequest, mockContent } from "@/lib/ai/prompts/content";
 import { normaliseSimilarity, scoreBrandMatch } from "@/lib/ai/quality";
+import { generateSchema } from "@/lib/validation/generate";
 
 const brand = {
   name: "Hartley & Co.",
@@ -152,5 +154,68 @@ describe("brand match score", () => {
     expect(normaliseSimilarity(0.8, false)).toBe(1);
     expect(normaliseSimilarity(0.3, false)).toBe(0);
     expect(normaliseSimilarity(0.21, true)).toBeCloseTo(0.5, 1);
+  });
+});
+
+describe("TikTok and multi-channel", () => {
+  it("asks for a caption plus a filmable script, and the mock follows that shape", () => {
+    const req = contentRequest({
+      model: "m",
+      tier: "fast",
+      type: "social_post",
+      channel: "tiktok",
+      variants: 1,
+      brief: { goal: "Show our new blender" },
+      brand,
+      org,
+      chunks: [],
+    });
+    const task = [...req.system.map((s) => s.text), ...req.messages.map((m) => m.content)].join(
+      "\n",
+    );
+    expect(task).toContain("Video script:");
+    expect(task).toMatch(/no claims about views or reach/i);
+    const parsed = parseOutput(
+      mockContent({
+        model: "m",
+        tier: "fast",
+        type: "social_post",
+        channel: "tiktok",
+        variants: 1,
+        brief: { goal: "Show our new blender" },
+        brand,
+        org,
+        chunks: [],
+      }),
+    );
+    expect(parsed.variants[0]).toMatch(/\nVideo script:\nHook/);
+  });
+
+  it("writes each picked channel as the right kind of draft", () => {
+    expect(typeFor("short", "instagram")).toBe("social_post");
+    expect(typeFor("short", "tiktok")).toBe("social_post");
+    expect(typeFor("short", "whatsapp")).toBe("whatsapp");
+    expect(typeFor("short", "email")).toBe("email");
+    expect(typeFor("landing_copy", "web")).toBe("landing_copy");
+    for (const c of ALL_CHANNELS) {
+      if (c === "web") continue;
+      expect(OUTPUT_TYPES[typeFor("short", c)].channels).toContain(c);
+    }
+    expect(
+      generateSchema.safeParse({
+        org: "o",
+        type: "social_post",
+        channel: "tiktok",
+        brief: { goal: "Go viral" },
+      }).success,
+    ).toBe(true);
+    expect(
+      generateSchema.safeParse({
+        org: "o",
+        type: "whatsapp",
+        channel: "tiktok",
+        brief: { goal: "Nope" },
+      }).success,
+    ).toBe(false);
   });
 });

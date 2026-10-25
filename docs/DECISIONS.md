@@ -248,3 +248,11 @@ Campaign totals (`campaign_stats`), the analytics hot/warm/cold split (added to 
 ## D-058 · Removed misleading or duplicate status (Phase 1)
 
 The "Gemini fallback" service status is gone: no Gemini provider exists yet, so showing it "live" when a key was set was wrong. The admin header no longer repeats a 7-day router blend; the guardrail tile (30 days, with a target and status) is the one source.
+
+## D-059 · TikTok is a caption plus a filmable script (Phase 2, tester feedback)
+
+TikTok is video-first, so a caption alone isn't much use. A TikTok draft is a short caption (3–5 hashtags) followed by "Video script:" and a 15–30 second shot list the owner can film on a phone: a hook, 3–5 scenes with on-screen text, and a call to action. The prompt forbids music or trend names and any claims about views or reach (CLAUDE.md: never invent statistics). The preview shows the caption on a phone-shaped card and the script as "What to film". It's a `social_post` on the new `tiktok` channel (migration `20261030000100_tiktok_channel.sql`). Like every channel, we never post it: you approve it, then copy it into TikTok yourself.
+
+## D-060 · One brief, several channels: one draft each, up to four (Phase 2, tester feedback)
+
+"Where will it go?" is now a pick-several list for posts and messages (Instagram, Facebook, TikTok, LinkedIn, X, WhatsApp, Email). Each picked channel is its own request through the unchanged pipeline: it reserves its own credits, gets routed (free plan → fast model), writes its own `usage_events`, emits its own events and lands in Review as its own draft needing approval. Nothing is batched past the safety checks. Requests run in parallel so the wait is that of the slowest channel, and each stays within the function time limit. The estimate is the sum across channels. Picking a second channel drops "versions" to 1 each, so credits don't quietly multiply. The limit is four channels at once, which keeps Review manageable. On plans with a daily draft limit (Free: 5), the screen shows how many are left today and won't let you pick more channels than that. Long-form types (landing page, SEO brief) stay single-channel.

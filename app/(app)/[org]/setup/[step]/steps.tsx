@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { advanceSetup, finishOnboarding } from "@/app/(app)/[org]/_actions/brand";
 import { CreateStudio } from "@/components/create/create-studio";
-import { typicalEstimates } from "@/lib/credits/estimates";
+import { draftsLeftToday, typicalEstimates } from "@/lib/credits/estimates";
 import { createSupabaseServiceClient } from "@/lib/db/service";
 import { templatesFor } from "@/lib/templates";
 import { DocumentList } from "@/components/brand/document-list";
@@ -93,7 +93,11 @@ export async function SetupStepBody({
   }
 
   // first-draft: one preset template for the market, then land in Review.
-  const estimates = await typicalEstimates(createSupabaseServiceClient(), org);
+  const svc = createSupabaseServiceClient();
+  const [estimates, dailyLeft] = await Promise.all([
+    typicalEstimates(svc, org),
+    draftsLeftToday(svc, org),
+  ]);
   const templateId = org.market === "NG" ? "ng-weekend-whatsapp" : "uk-linkedin-insight";
   return (
     <div className="flex flex-col gap-6">
@@ -111,6 +115,7 @@ export async function SetupStepBody({
         templates={templatesFor(org.market)}
         estimates={estimates}
         balance={org.credit_balance_milli}
+        dailyLeft={dailyLeft}
         canGenerate
         compact
         initialTemplateId={templateId}

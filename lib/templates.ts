@@ -8,6 +8,8 @@ export interface Template {
   description: string;
   type: OutputType;
   channel: Channel;
+  /** Templates that suit several places at once (one draft per channel). */
+  channels?: Channel[];
   goal: string;
   details?: string;
 }
@@ -21,6 +23,17 @@ export const TEMPLATES: Template[] = [
     type: "whatsapp",
     channel: "whatsapp",
     goal: "Announce this weekend's promo and get customers to message us to order",
+    details: "Mention delivery options and how to pay.",
+  },
+  {
+    id: "ng-promo-everywhere",
+    market: "NG",
+    title: "Promo for Instagram, Facebook and WhatsApp",
+    description: "One brief, a version for each place you post.",
+    type: "social_post",
+    channel: "instagram",
+    channels: ["instagram", "facebook", "whatsapp"],
+    goal: "Announce this week's promo and get customers to message us to order",
     details: "Mention delivery options and how to pay.",
   },
   {
@@ -42,6 +55,15 @@ export const TEMPLATES: Template[] = [
     goal: "Show off one of our best-selling products and invite people to order",
   },
   {
+    id: "ng-tiktok-product",
+    market: "NG",
+    title: "TikTok video for a product",
+    description: "Caption plus a 20-second script to film on your phone.",
+    type: "social_post",
+    channel: "tiktok",
+    goal: "Show a best-selling product in action and get people to send us a message to order",
+  },
+  {
     id: "ng-thank-you",
     market: "NG",
     title: "Thank-you message after a sale",
@@ -59,6 +81,16 @@ export const TEMPLATES: Template[] = [
     channel: "linkedin",
     goal: "Share one practical tip small business owners often miss, and invite them to get in touch",
     details: "Keep it helpful, not salesy.",
+  },
+  {
+    id: "uk-news-everywhere",
+    market: "UK",
+    title: "Share news on LinkedIn, Facebook and Instagram",
+    description: "One brief, a post shaped for each.",
+    type: "social_post",
+    channel: "linkedin",
+    channels: ["linkedin", "facebook", "instagram"],
+    goal: "Share a piece of good news about the business and invite people to get in touch",
   },
   {
     id: "uk-deadline-email",

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "../db/types";
 import { cosine, getEmbeddingProvider, parseVector, toVectorLiteral } from "../embeddings";
-import { CHANNEL_LIMITS, type Channel } from "./output-types";
+import { CHANNEL_LABELS, CHANNEL_LIMITS, type Channel } from "./output-types";
 
 /**
  * Brand-match score (spec §6.4): semantic similarity of the draft to the
@@ -63,7 +63,7 @@ export function scoreBrandMatch(i: BrandMatchInput): BrandMatch {
   else
     reasons.push({
       positive: false,
-      text: `Too long for ${i.channel === "x" ? "X" : i.channel} (${i.text.length}/${limit} characters)`,
+      text: `Too long for ${CHANNEL_LABELS[i.channel]} (${i.text.length}/${limit} characters)`,
       weight: 4,
     });
 

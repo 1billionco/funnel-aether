@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { OUTPUT_TYPES, type OutputType } from "../ai/output-types";
+import { ALL_CHANNELS, OUTPUT_TYPES, type Channel, type OutputType } from "../ai/output-types";
 
 export const briefSchema = z.object({
   goal: z.string().trim().min(3, "Tell us what this should achieve.").max(500),
@@ -14,7 +14,7 @@ export const generateSchema = z
     org: z.string().min(1).max(60),
     brandId: z.string().uuid().optional(),
     type: z.enum(Object.keys(OUTPUT_TYPES) as [OutputType, ...OutputType[]]),
-    channel: z.enum(["linkedin", "instagram", "facebook", "x", "email", "whatsapp", "web"]),
+    channel: z.enum(ALL_CHANNELS as [Channel, ...Channel[]]),
     variants: z.coerce.number().int().min(1).max(3).default(1),
     brief: briefSchema,
     regenerate: z

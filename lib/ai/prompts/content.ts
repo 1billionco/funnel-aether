@@ -170,6 +170,12 @@ export function mockContent(i: ContentRequestInput): string {
         );
         break;
       default:
+        if (i.channel === "tiktok") {
+          variants.push(
+            `${i.brief.goal} 👀 #${name.replace(/[^A-Za-z0-9]/g, "")} #SmallBusiness\n\nVideo script:\nHook (0–2s): "${opener} ${audience}!"\n1. Show your shop or workspace. On screen: "${name}"\n2. Show ${offer.toLowerCase()} up close. On screen: "${i.brief.goal}"\n3. A happy customer or the finished result. On screen: "Prices in ${price}"\nClose: ${cta}.${feedbackNote}`,
+          );
+          break;
+        }
         variants.push(
           `${opener} ${audience}.\n\n${i.brief.goal}. At ${name}, ${offer.toLowerCase()} is what we do every day, and we keep it simple.\n\n${cta}.${feedbackNote}`,
         );

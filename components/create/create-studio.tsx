@@ -3,20 +3,25 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Loader2, Sparkles, Wallet } from "lucide-react";
+import { Check, Sparkles, Wallet } from "lucide-react";
 
-import { chooseVariant } from "@/app/(app)/[org]/_actions/review";
-import { ChannelPreview } from "@/components/drafts/channel-preview";
-import { AiLabel, BrandMatchChip, FlagsList, MatchReasons } from "@/components/drafts/quality";
-import { Badge } from "@/components/ui/badge";
+import { ChannelResult, ReviewCta, type ChannelRunner } from "@/components/create/channel-result";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Metric } from "@/components/ui/misc";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { CHANNEL_LABELS, OUTPUT_TYPES, type Channel, type OutputType } from "@/lib/ai/output-types";
+import {
+  ALL_CHANNELS,
+  CHANNEL_LABELS,
+  OUTPUT_TYPES,
+  MAX_CHANNELS,
+  typeFor,
+  type Channel,
+  type ContentKind as Kind,
+  type OutputType,
+} from "@/lib/ai/output-types";
 import { formatCredits } from "@/lib/format";
-import { useGeneration } from "@/lib/hooks/use-generation";
 import type { Template } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +33,8 @@ export interface CreateStudioProps {
   /** Typical milli-credits per type, indexed by versions − 1. */
   estimates: Record<OutputType, number[]>;
   balance: number;
+  /** Drafts the plan allows for the rest of today; null when there's no daily limit. */
+  dailyLeft: number | null;
   canGenerate: boolean;
   /** Onboarding: one preset template, compact layout, custom finish. */
   compact?: boolean;
@@ -35,66 +42,115 @@ export interface CreateStudioProps {
   onDone?: React.ReactNode;
 }
 
-const typeOptions = (Object.keys(OUTPUT_TYPES) as OutputType[]).map((t) => ({
-  value: t,
-  label: OUTPUT_TYPES[t].label,
-}));
+const KIND_OPTIONS: { value: Kind; label: string }[] = [
+  { value: "short", label: "Posts and messages" },
+  { value: "landing_copy", label: OUTPUT_TYPES.landing_copy.label },
+  { value: "seo_brief", label: OUTPUT_TYPES.seo_brief.label },
+];
+
+/** Channels you can pick together for posts and messages. */
+const SHORT_CHANNELS = ALL_CHANNELS.filter((c) => c !== "web");
+const kindOf = (t: OutputType): Kind => (t === "landing_copy" || t === "seo_brief" ? t : "short");
 
 export function CreateStudio(props: CreateStudioProps) {
   const initial = props.templates.find((t) => t.id === props.initialTemplateId);
-  const [type, setType] = React.useState<OutputType>(initial?.type ?? "social_post");
-  const [channel, setChannel] = React.useState<Channel>(
-    initial?.channel ?? OUTPUT_TYPES.social_post.channels[0]!,
+  const [kind, setKind] = React.useState<Kind>(initial ? kindOf(initial.type) : "short");
+  const [channels, setChannels] = React.useState<Channel[]>(
+    initial ? (initial.channels ?? [initial.channel]) : ["instagram"],
   );
   const [goal, setGoal] = React.useState(initial?.goal ?? "");
   const [details, setDetails] = React.useState(initial?.details ?? "");
   const [offer, setOffer] = React.useState(props.defaults.offer);
   const [audience, setAudience] = React.useState(props.defaults.audience);
-  const [variants, setVariants] = React.useState(OUTPUT_TYPES[type].defaultVariants);
-  const [chosen, setChosen] = React.useState(0);
-  const { state, generate, reset } = useGeneration(props.slug);
+  const [variants, setVariants] = React.useState(
+    initial ? defaultVariants(kindOf(initial.type), initial.channels ?? [initial.channel]) : 2,
+  );
+  const [running, setRunning] = React.useState(false);
+  const [finished, setFinished] = React.useState<{ drafts: number; channels: number } | null>(null);
+  const [started, setStarted] = React.useState(false);
+  const runners = React.useRef(new Map<Channel, ChannelRunner>());
   const router = useRouter();
 
-  const spec = OUTPUT_TYPES[type];
-  const estimate = props.estimates[type][variants - 1] ?? props.estimates[type][0]!;
-  const busy =
-    state.phase === "starting" || state.phase === "streaming" || state.phase === "background";
+  const targets: Channel[] = kind === "short" ? channels : ["web"];
+  const jobs = targets.map((c) => {
+    const spec = OUTPUT_TYPES[typeFor(kind, c)];
+    const v = Math.min(variants, spec.maxVariants);
+    return { channel: c, type: spec.type, variants: v };
+  });
+  const maxVariants = Math.max(...jobs.map((j) => OUTPUT_TYPES[j.type].maxVariants), 1);
+  const estimate = jobs.reduce(
+    (sum, j) => sum + (props.estimates[j.type][j.variants - 1] ?? props.estimates[j.type][0]!),
+    0,
+  );
   const notEnough = props.balance < estimate;
+  const maxChannels = Math.max(1, Math.min(MAX_CHANNELS, props.dailyLeft ?? MAX_CHANNELS));
+  const overDaily = props.dailyLeft !== null && jobs.length > props.dailyLeft;
 
   function applyTemplate(t: Template) {
-    setType(t.type);
-    setChannel(t.channel);
+    const k = kindOf(t.type);
+    const cs = t.channels ?? [t.channel];
+    setKind(k);
+    setChannels(k === "short" ? cs : ["instagram"]);
     setGoal(t.goal);
     setDetails(t.details ?? "");
-    setVariants(OUTPUT_TYPES[t.type].defaultVariants);
-    reset();
+    setVariants(defaultVariants(k, cs));
+    resetAll();
   }
 
-  function changeType(t: OutputType) {
-    setType(t);
-    if (!OUTPUT_TYPES[t].channels.includes(channel)) setChannel(OUTPUT_TYPES[t].channels[0]!);
-    setVariants(OUTPUT_TYPES[t].defaultVariants);
+  function changeKind(k: Kind) {
+    setKind(k);
+    setVariants(defaultVariants(k, channels));
+  }
+
+  function toggleChannel(c: Channel) {
+    const next = channels.includes(c) ? channels.filter((x) => x !== c) : [...channels, c];
+    if (!next.length || next.length > maxChannels) return;
+    // Several channels: start at one version each so credits don't multiply unexpectedly.
+    if (next.length > 1 && channels.length === 1) setVariants(1);
+    if (next.length === 1) setVariants(defaultVariants(kind, next));
+    setChannels(next);
+  }
+
+  function resetAll() {
+    for (const r of runners.current.values()) r.reset();
+    setStarted(false);
+    setFinished(null);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setChosen(0);
-    await generate({
-      type,
-      channel,
-      variants,
-      brief: {
-        goal,
-        offer: offer || undefined,
-        audience: audience || undefined,
-        details: details || undefined,
-      },
+    setStarted(true);
+    setFinished(null);
+    setRunning(true);
+    const brief = {
+      goal,
+      offer: offer || undefined,
+      audience: audience || undefined,
+      details: details || undefined,
+    };
+    // One request per channel, all at once: each reserves its own credits, is
+    // routed and logged on its own, and lands in Review as its own draft.
+    const results = await Promise.all(
+      jobs.map(
+        (j) =>
+          runners.current.get(j.channel)?.run({
+            type: j.type,
+            channel: j.channel,
+            variants: j.variants,
+            brief,
+          }) ?? null,
+      ),
+    );
+    setRunning(false);
+    setFinished({
+      drafts: results.filter((r) => r && r.phase !== "error" && r.draftId).length,
+      channels: jobs.length,
     });
     // Shell chrome (Review badge, credits meter) lives in a persistent layout: refresh it.
     router.refresh();
   }
 
-  const shownVariants = state.variants.length ? state.variants : state.text ? [state.text] : [];
+  const multi = jobs.length > 1;
 
   return (
     <div className={cn("grid gap-6", !props.compact && "lg:grid-cols-[minmax(0,26rem)_1fr]")}>
@@ -122,26 +178,55 @@ export function CreateStudio(props: CreateStudioProps) {
         ) : null}
 
         <form onSubmit={submit} className="flex flex-col gap-4" aria-label="Brief">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="out-type">What are you making?</Label>
-              <Select
-                id="out-type"
-                value={type}
-                onValueChange={(v) => changeType(v as OutputType)}
-                options={typeOptions}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="out-channel">Where will it go?</Label>
-              <Select
-                id="out-channel"
-                value={channel}
-                onValueChange={(v) => setChannel(v as Channel)}
-                options={spec.channels.map((c) => ({ value: c, label: CHANNEL_LABELS[c] }))}
-              />
-            </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="out-type">What are you making?</Label>
+            <Select
+              id="out-type"
+              value={kind}
+              onValueChange={(v) => changeKind(v as Kind)}
+              disabled={running}
+              options={KIND_OPTIONS}
+            />
           </div>
+          {kind === "short" ? (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1.5 text-sm font-medium text-ink">Where will it go?</legend>
+              <p className="-mt-1 text-xs text-muted" id="channels-hint">
+                Pick up to {maxChannels}. You get a draft for each, written for that place.
+                {props.dailyLeft !== null
+                  ? ` Your plan has ${props.dailyLeft} ${props.dailyLeft === 1 ? "draft" : "drafts"} left today.`
+                  : ""}
+              </p>
+              <div className="flex flex-wrap gap-2" aria-describedby="channels-hint">
+                {SHORT_CHANNELS.map((c) => {
+                  const on = channels.includes(c);
+                  const blocked = !on && channels.length >= maxChannels;
+                  return (
+                    <label
+                      key={c}
+                      className={cn(
+                        "inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary",
+                        on
+                          ? "border-primary bg-primary-tint text-primary-fg"
+                          : "border-line bg-surface text-ink hover:border-primary/40",
+                        blocked && "cursor-not-allowed opacity-50",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={on}
+                        disabled={blocked || running}
+                        onChange={() => toggleChannel(c)}
+                      />
+                      {on ? <Check className="size-4" aria-hidden /> : null}
+                      {CHANNEL_LABELS[c]}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : null}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="brief-goal">What should it achieve?</Label>
             <Textarea
@@ -180,14 +265,16 @@ export function CreateStudio(props: CreateStudioProps) {
                   className="min-h-16"
                 />
               </div>
-              {spec.maxVariants > 1 ? (
+              {maxVariants > 1 ? (
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="brief-variants">Versions to compare</Label>
+                  <Label htmlFor="brief-variants">
+                    {multi ? "Versions of each to compare" : "Versions to compare"}
+                  </Label>
                   <Select
                     id="brief-variants"
                     value={String(variants)}
                     onValueChange={(v) => setVariants(Number(v))}
-                    options={Array.from({ length: spec.maxVariants }, (_, i) => ({
+                    options={Array.from({ length: maxVariants }, (_, i) => ({
                       value: String(i + 1),
                       label: String(i + 1),
                     }))}
@@ -204,15 +291,15 @@ export function CreateStudio(props: CreateStudioProps) {
               <Metric className="text-ink" data-testid="credit-estimate">
                 {formatCredits(estimate)}
               </Metric>{" "}
-              credits · You have{" "}
+              credits{multi ? ` for ${jobs.length} drafts` : ""} · You have{" "}
               <Metric className="text-ink">{formatCredits(props.balance)}</Metric>
             </p>
             <Button
               type="submit"
-              disabled={busy || !props.canGenerate || !goal.trim() || notEnough}
+              disabled={!props.canGenerate || !goal.trim() || notEnough || overDaily}
+              loading={running}
             >
-              {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}{" "}
-              {busy ? "Writing…" : "Generate"}
+              {running ? null : <Sparkles />} {running ? "Writing…" : "Generate"}
             </Button>
           </div>
           {notEnough ? (
@@ -220,6 +307,17 @@ export function CreateStudio(props: CreateStudioProps) {
               You don&apos;t have enough credits for this.{" "}
               <Link href={`/${props.slug}/billing`} className="underline underline-offset-4">
                 Top up or upgrade
+              </Link>
+              .
+            </p>
+          ) : null}
+          {overDaily ? (
+            <p role="alert" className="text-sm text-danger-fg">
+              {props.dailyLeft
+                ? `That's ${jobs.length} drafts and your plan has ${props.dailyLeft} left today. Pick fewer places, or `
+                : "You've used today's free drafts. Come back tomorrow, or "}
+              <Link href={`/${props.slug}/billing`} className="underline underline-offset-4">
+                see plans
               </Link>
               .
             </p>
@@ -238,110 +336,39 @@ export function CreateStudio(props: CreateStudioProps) {
         <h2 id="output-title" className="sr-only">
           Output
         </h2>
-        {state.phase === "idle" ? (
+        {!started ? (
           <div className="rounded-card border border-dashed border-line p-8 text-center text-muted">
             <Sparkles className="mx-auto mb-2 size-5 text-primary-fg" aria-hidden />
-            Your draft appears here. Nothing is published: every draft goes to Review for your
-            approval.
+            {multi
+              ? "Your drafts appear here, one for each place. Nothing is published: every draft goes to Review for your approval."
+              : "Your draft appears here. Nothing is published: every draft goes to Review for your approval."}
           </div>
         ) : null}
 
-        {state.phase === "error" ? (
-          <div
-            role="alert"
-            className="rounded-card border border-danger/30 bg-danger/5 p-4 text-sm text-danger-fg"
-          >
-            {state.message}
-            {state.errorCode === "insufficient_credits" || state.errorCode === "daily_cap" ? (
-              <Link href={`/${props.slug}/billing`} className="ml-1 underline underline-offset-4">
-                See plans and credits
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
+        {targets.map((c) => (
+          <ChannelResult
+            key={c}
+            ref={(r) => {
+              if (r) runners.current.set(c, r);
+              else runners.current.delete(c);
+            }}
+            slug={props.slug}
+            brandName={props.brandName}
+            channel={c}
+            heading={multi}
+            reviewCta={multi ? null : (props.onDone ?? "default")}
+          />
+        ))}
 
-        {state.phase !== "idle" && state.phase !== "error" ? (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <AiLabel isMock={state.isMock} />
-              {state.phase === "background" ? (
-                <Badge tone="info">Writing in the background…</Badge>
-              ) : null}
-              {state.escalating ? <Badge tone="info">Trying a stronger model…</Badge> : null}
-              {state.phase === "done" ? (
-                <BrandMatchChip
-                  score={state.brandMatch?.score ?? null}
-                  reasons={state.brandMatch?.reasons ?? []}
-                />
-              ) : null}
-              {state.phase === "done" && state.millicredits !== undefined ? (
-                <Badge tone="outline">
-                  Used <Metric>{formatCredits(state.millicredits)}</Metric> credits
-                </Badge>
-              ) : null}
-              {state.status === "partial" ? (
-                <Badge tone="pending">Stopped early: finish it in Review</Badge>
-              ) : null}
-            </div>
-            {state.phase === "done" ? <FlagsList flags={state.flags} /> : null}
-            {state.phase === "done" && state.brandMatch ? (
-              <MatchReasons reasons={state.brandMatch.reasons} />
-            ) : null}
-
-            <div className={cn("grid gap-4", shownVariants.length > 1 && "xl:grid-cols-2")}>
-              {(shownVariants.length ? shownVariants : [""]).map((v, i) => (
-                <div
-                  key={i}
-                  className={cn(
-                    "flex flex-col gap-2 rounded-card p-1",
-                    state.phase === "done" &&
-                      chosen === i &&
-                      shownVariants.length > 1 &&
-                      "ring-2 ring-primary",
-                  )}
-                >
-                  {shownVariants.length > 1 ? (
-                    <p className="px-1 text-sm font-medium">Version {i + 1}</p>
-                  ) : null}
-                  <ChannelPreview
-                    draft={{ channel, body: v || "…", metadata: {} }}
-                    brandName={props.brandName}
-                  />
-                  {state.phase === "done" && shownVariants.length > 1 && state.draftId ? (
-                    <Button
-                      variant={chosen === i ? "subtle" : "outline"}
-                      size="sm"
-                      className="self-start"
-                      onClick={async () => {
-                        setChosen(i);
-                        await chooseVariant(props.slug, state.draftId!, i);
-                      }}
-                    >
-                      {chosen === i ? <Check /> : null}{" "}
-                      {chosen === i ? "Using this version" : "Use this version"}
-                    </Button>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-
-            {state.phase === "done" && state.draftId
-              ? (props.onDone ?? (
-                  <div className="flex flex-col gap-2 rounded-card border border-amber/40 bg-amber-tint p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-sm">
-                      Waiting for you: review and approve it before it&apos;s used.
-                    </p>
-                    <Button asChild>
-                      <Link href={`/${props.slug}/review?d=${state.draftId}`}>
-                        Open in Review <ArrowRight />
-                      </Link>
-                    </Button>
-                  </div>
-                ))
-              : null}
-          </>
-        ) : null}
+        {multi && finished && finished.drafts > 0
+          ? (props.onDone ?? <ReviewCta href={`/${props.slug}/review`} count={finished.drafts} />)
+          : null}
       </section>
     </div>
   );
+}
+
+function defaultVariants(kind: Kind, channels: Channel[]) {
+  if (kind !== "short") return OUTPUT_TYPES[kind].defaultVariants;
+  return channels.length > 1 ? 1 : OUTPUT_TYPES[typeFor(kind, channels[0]!)].defaultVariants;
 }

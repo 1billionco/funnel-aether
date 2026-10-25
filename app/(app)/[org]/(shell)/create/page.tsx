@@ -5,7 +5,7 @@ import { CreateStudio } from "@/components/create/create-studio";
 import { StateBlock } from "@/components/ui/misc";
 import { canEdit, requireOrg } from "@/lib/auth/session";
 import { getPrimaryBrand } from "@/lib/brands";
-import { typicalEstimates } from "@/lib/credits/estimates";
+import { draftsLeftToday, typicalEstimates } from "@/lib/credits/estimates";
 import { createSupabaseServiceClient } from "@/lib/db/service";
 import { templatesFor } from "@/lib/templates";
 
@@ -20,7 +20,11 @@ export default async function CreatePage({ params, searchParams }: PageProps<"/[
     return (
       <StateBlock title="Set up your brand first">The AI needs to know how you sound.</StateBlock>
     );
-  const estimates = await typicalEstimates(createSupabaseServiceClient(), org);
+  const svc = createSupabaseServiceClient();
+  const [estimates, dailyLeft] = await Promise.all([
+    typicalEstimates(svc, org),
+    draftsLeftToday(svc, org),
+  ]);
 
   return (
     <>
@@ -35,6 +39,7 @@ export default async function CreatePage({ params, searchParams }: PageProps<"/[
         templates={templatesFor(org.market)}
         estimates={estimates}
         balance={org.credit_balance_milli}
+        dailyLeft={dailyLeft}
         canGenerate={canEdit(role)}
         initialTemplateId={typeof sp.template === "string" ? sp.template : undefined}
       />
