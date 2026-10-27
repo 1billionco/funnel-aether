@@ -58,7 +58,8 @@ export const PLANS: Record<PlanId, PlanConfig> = {
       monthly_email_sends: 100,
     },
     // Free gets ONE channel: email or WhatsApp assets (chosen per org, enforced in M5).
-    features: ["whatsapp_assets", "email_campaigns"],
+    // Credit packs are pay-as-you-go for Nigerian businesses on any plan (D-061).
+    features: ["whatsapp_assets", "email_campaigns", "credit_packs"],
   },
   growth: {
     name: "Growth",
@@ -117,11 +118,19 @@ export const PLANS: Record<PlanId, PlanConfig> = {
   },
 };
 
-/** NG pay-as-you-go packs (spec §5). Prices are set by Joshua; null = hidden. */
-export const CREDIT_PACKS: { id: string; credits: number; priceNgn: number | null }[] = [
-  { id: "ng-50", credits: 50, priceNgn: null },
-  { id: "ng-150", credits: 150, priceNgn: null },
+/**
+ * NG pay-as-you-go packs (spec §5). Prices are set by Joshua in /admin
+ * (app_settings.credit_pack_prices_ngn); a pack with no price isn't on sale.
+ */
+export const CREDIT_PACKS: { id: string; credits: number }[] = [
+  { id: "ng-50", credits: 50 },
+  { id: "ng-150", credits: 150 },
 ];
+
+/** Packs are bought through Paystack, so only Nigerian businesses see them. */
+export function canBuyPacks(org: PlanSubject) {
+  return org.market === "NG" && can(org, "credit_packs");
+}
 
 export interface PlanSubject {
   plan: PlanId;

@@ -256,3 +256,47 @@ TikTok is video-first, so a caption alone isn't much use. A TikTok draft is a sh
 ## D-060 · One brief, several channels: one draft each, up to four (Phase 2, tester feedback)
 
 "Where will it go?" is now a pick-several list for posts and messages (Instagram, Facebook, TikTok, LinkedIn, X, WhatsApp, Email). Each picked channel is its own request through the unchanged pipeline: it reserves its own credits, gets routed (free plan → fast model), writes its own `usage_events`, emits its own events and lands in Review as its own draft needing approval. Nothing is batched past the safety checks. Requests run in parallel so the wait is that of the slowest channel, and each stays within the function time limit. The estimate is the sum across channels. Picking a second channel drops "versions" to 1 each, so credits don't quietly multiply. The limit is four channels at once, which keeps Review manageable. On plans with a daily draft limit (Free: 5), the screen shows how many are left today and won't let you pick more channels than that. Long-form types (landing page, SEO brief) stay single-channel.
+
+## D-061 · Credit packs for Nigerian businesses on every plan (M7)
+
+Spec §5 describes NG credit packs as pay-as-you-go for Chinedu, a cash-flow-sensitive micro-retailer who is most likely on Free. So packs are on sale to every NG business (`canBuyPacks`: market NG + `credit_packs`, now on Free too), not just Growth+. UK businesses don't see packs (Paystack is NG-only). Pack credits are tracked separately (`pack_balance_milli`): the monthly allowance is spent first, and the monthly top-up only refills the allowance part, so credits someone paid for are never absorbed by the next month's grant (the plain D-027 top-up would have done exactly that). Prices live in `app_settings.credit_pack_prices_ngn`, set by the founder in `/admin`; an unpriced pack shows "Coming soon" and can't be bought.
+
+## D-062 · A fake checkout for local testing that can't run on a hosted site (M7)
+
+With no payment keys, the billing page says payments aren't on yet. For local development and the e2e suite, `BILLING_MOCK=1` turns on an in-app "test checkout" that completes through the same `processBillingEvent` path as a real webhook. Because it grants paid plans, it only works when **both** `BILLING_MOCK=1` and the Supabase URL is local (127.0.0.1/localhost). Set by mistake on Netlify, it does nothing. The test checkout page and its actions are owner-only and refuse to run otherwise.
+
+## D-063 · Plans change only on signed webhooks, processed exactly once (M7)
+
+Checkout redirects never change anything; the success page says "waiting for the provider to confirm" until the webhook lands. Stripe webhooks are verified with HMAC-SHA256 over `t.body` and a 5-minute tolerance; Paystack's with HMAC-SHA512 of the body with the secret key. Both were checked against official sources (the `stripe` npm package 23.0.1 / API `2026-09-30.endive`, and Paystack's OpenAPI spec and dev CLI), since their docs weren't reachable from the build environment. Each event is recorded in `billing_events` by provider event id (Paystack has none, so the body's hash), then claimed, so retries and concurrent deliveries are processed once. A webhook can only complete a checkout we created (`billing_checkouts`), for that checkout's org and provider; credit packs are credited in one locked SQL function that checks the amount and currency. Problems retrying won't fix (unknown checkout, wrong amount, double subscription) are recorded and shown in `/admin` → Billing; transient errors return 500 so the provider retries. Stripe counts as configured only when the webhook secret is set as well, so payments can't be taken that would never switch a plan on.
+
+## D-064 · Failed payments: dunning email, features stay on, plan ends after 14 days (M7)
+
+On a failed renewal the subscription goes `past_due`, the owner gets an email (with the provider's invoice link when there is one) and an amber banner on Plan & credits, and paid features keep working while the provider retries. The plan ends when the provider cancels. As a safety net, a daily job ends any plan that's been past due for 14 days from the **first** failure; retries don't reset the clock. Without it, a Paystack subscription left in "attention" could stay paid for free. Ending returns the business to Free (nothing is deleted) and emails the owner. A later successful payment restores the plan as a normal renewal.
+
+## D-065 · Changing or cancelling plans (M7)
+
+UK: switching Growth ↔ Advanced, updating the card and cancelling all happen in Stripe's customer portal; a plan switch takes effect when Stripe's `customer.subscription.updated` arrives. NG: Paystack has no plan switching, so the owner cancels in Paystack's manage page and picks the new plan when the current one ends. While a paid subscription is live, new checkouts are blocked; a second paid subscription (e.g. two tabs) is still honoured but flagged in `/admin` for a refund. Leftover credits stay after a downgrade (top-up model, D-027), and limits like contacts apply to new additions, not existing data.
+
+## D-066 · Payment providers without SDKs (M7)
+
+Stripe and Paystack are called over REST with `fetch` (as with Resend, D-049). Each provider module exposes the same operations: start a checkout, open billing management, verify a webhook, and normalise its events into one `BillingEvent` type. All decisions about orgs, plans and credits are made once, in `lib/billing/apply.ts`. Adding a provider means adding a module and a branch in `mode.ts`/`checkout.ts`. This replaces the empty `PaymentProvider` interface stub from M0.
+
+## D-067 · Plan changes can't be used to refill credits (M7, from review)
+
+`apply_plan_change` handles credits by the kind of change, not by restarting the period:
+
+- **Free → paid, or back to Free:** a new period starts and the allowance part is topped up.
+- **Paid → paid upgrade (e.g. Growth → Advanced in the Stripe portal):** adds the allowance difference once per period. Switching back and forth can't refill the balance.
+- **Downgrade, or the same plan:** no credit change.
+
+Renewal payments keep the subscription active but don't grant credits themselves. The monthly allowance arrives once, when the period rolls over, so a renewal webhook arriving after the lazy roll can't double it.
+
+Each subscription row is keyed to the checkout that created it (`subscriptions.checkout_id`, unique). Paystack's near-simultaneous `charge.success` and `subscription.create` therefore land on one row instead of leaving a "ghost" live subscription that would block the downgrade on cancellation.
+
+A Paystack renewal that matches more than one of an owner's businesses (they share a customer code) is recorded for review instead of guessed.
+
+Stripe checkout is card-only, since delayed methods such as Bacs would need async handling, and `checkout.session.async_payment_succeeded` is handled as well.
+
+## D-068 · Test-mode payments on the hosted site are founder-only (M7, from review)
+
+Test keys move no real money, but a completed test checkout grants a real plan and real AI credits on the production database. On a hosted site, test-mode checkout is therefore only available to founder admins (for your own end-to-end checks); everyone else sees "Payments are being tested at the moment. Upgrades open soon." Locally anyone can test. Live keys lift the restriction.

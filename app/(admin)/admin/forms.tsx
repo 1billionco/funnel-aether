@@ -8,9 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 
 import {
+  clearBillingFlag,
   createInvite,
   resumeOrgEmail,
   saveAiControls,
+  saveCreditPackPrices,
   saveEmailControls,
   saveExchangeRate,
   saveSignupSettings,
@@ -216,5 +218,48 @@ export function ExchangeRateForm({ rate }: { rate: number | null }) {
       </Button>
       <Status state={state} />
     </form>
+  );
+}
+
+export function CreditPackPricesForm({
+  packs,
+}: {
+  packs: { id: string; credits: number; price: number | null }[];
+}) {
+  const [state, action, pending] = useActionState<AdminState, FormData>(saveCreditPackPrices, {});
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-3">
+      {packs.map((p) => (
+        <div key={p.id} className="flex flex-col gap-1.5">
+          <Label htmlFor={`pack-${p.id}`}>{p.credits} credits (₦)</Label>
+          <Input
+            id={`pack-${p.id}`}
+            name={p.id}
+            inputMode="numeric"
+            defaultValue={p.price ?? ""}
+            placeholder="Not on sale"
+            className="w-40"
+          />
+        </div>
+      ))}
+      <Button type="submit" variant="outline" loading={pending}>
+        Save pack prices
+      </Button>
+      <Status state={state} />
+    </form>
+  );
+}
+
+export function ClearFlagButton({ orgId }: { orgId: string }) {
+  const [pending, start] = useTransition();
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      loading={pending}
+      onClick={() => start(async () => void (await clearBillingFlag(orgId)))}
+    >
+      Mark reviewed
+    </Button>
   );
 }

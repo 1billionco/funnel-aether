@@ -35,7 +35,13 @@ export default defineConfig({
     : {
         command: `pnpm start --port ${PORT}`,
         // One IP runs every sign-in; production builds ignore this flag.
-        env: { RATE_LIMIT_BYPASS: "1" },
+        // BILLING_MOCK: the local-only test checkout (needs a local database, D-062).
+        // The webhook secret lets tests post signed events to the real Stripe endpoint.
+        env: {
+          RATE_LIMIT_BYPASS: "1",
+          BILLING_MOCK: "1",
+          STRIPE_WEBHOOK_SECRET: "whsec_e2e_local_only",
+        },
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

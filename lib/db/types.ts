@@ -74,6 +74,7 @@ export type Database = {
         Row: {
           ai_daily_budget_usd: number;
           ai_kill_switch: boolean;
+          credit_pack_prices_ngn: NonNullable<Json>;
           email_daily_cap: number;
           email_monthly_cap: number;
           email_sending_paused: boolean;
@@ -88,6 +89,7 @@ export type Database = {
         Insert: {
           ai_daily_budget_usd?: number;
           ai_kill_switch?: boolean;
+          credit_pack_prices_ngn?: NonNullable<Json>;
           email_daily_cap?: number;
           email_monthly_cap?: number;
           email_sending_paused?: boolean;
@@ -101,6 +103,7 @@ export type Database = {
         Update: {
           ai_daily_budget_usd?: number;
           ai_kill_switch?: boolean;
+          credit_pack_prices_ngn?: NonNullable<Json>;
           email_daily_cap?: number;
           email_monthly_cap?: number;
           email_sending_paused?: boolean;
@@ -192,6 +195,117 @@ export type Database = {
           used_count?: number;
         };
         Relationships: [];
+      };
+      billing_checkouts: {
+        Row: {
+          amount_minor: number;
+          created_at: string;
+          created_by: string | null;
+          credits: number | null;
+          currency: Database["public"]["Enums"]["currency"];
+          customer_email: string | null;
+          error: string | null;
+          id: string;
+          kind: Database["public"]["Enums"]["checkout_kind"];
+          org_id: string;
+          pack_id: string | null;
+          paid_at: string | null;
+          plan: Database["public"]["Enums"]["plan_id"] | null;
+          provider: Database["public"]["Enums"]["billing_provider"];
+          provider_ref: string | null;
+          status: Database["public"]["Enums"]["checkout_status"];
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_minor: number;
+          created_at?: string;
+          created_by?: string | null;
+          credits?: number | null;
+          currency: Database["public"]["Enums"]["currency"];
+          customer_email?: string | null;
+          error?: string | null;
+          id?: string;
+          kind: Database["public"]["Enums"]["checkout_kind"];
+          org_id: string;
+          pack_id?: string | null;
+          paid_at?: string | null;
+          plan?: Database["public"]["Enums"]["plan_id"] | null;
+          provider: Database["public"]["Enums"]["billing_provider"];
+          provider_ref?: string | null;
+          status?: Database["public"]["Enums"]["checkout_status"];
+        };
+        Update: {
+          amount_minor?: number;
+          created_at?: string;
+          created_by?: string | null;
+          credits?: number | null;
+          currency?: Database["public"]["Enums"]["currency"];
+          customer_email?: string | null;
+          error?: string | null;
+          id?: string;
+          kind?: Database["public"]["Enums"]["checkout_kind"];
+          org_id?: string;
+          pack_id?: string | null;
+          paid_at?: string | null;
+          plan?: Database["public"]["Enums"]["plan_id"] | null;
+          provider?: Database["public"]["Enums"]["billing_provider"];
+          provider_ref?: string | null;
+          status?: Database["public"]["Enums"]["checkout_status"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "billing_checkouts_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      billing_events: {
+        Row: {
+          claimed_at: string | null;
+          error: string | null;
+          event_id: string;
+          id: number;
+          org_id: string | null;
+          processed_at: string | null;
+          provider: Database["public"]["Enums"]["billing_provider"];
+          received_at: string;
+          type: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          claimed_at?: string | null;
+          error?: string | null;
+          event_id: string;
+          id?: never;
+          org_id?: string | null;
+          processed_at?: string | null;
+          provider: Database["public"]["Enums"]["billing_provider"];
+          received_at?: string;
+          type: string;
+        };
+        Update: {
+          claimed_at?: string | null;
+          error?: string | null;
+          event_id?: string;
+          id?: never;
+          org_id?: string | null;
+          processed_at?: string | null;
+          provider?: Database["public"]["Enums"]["billing_provider"];
+          received_at?: string;
+          type?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "billing_events_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       brand_chunks: {
         Row: {
@@ -1371,6 +1485,7 @@ export type Database = {
       };
       organizations: {
         Row: {
+          billing_flag: string | null;
           business_address: string | null;
           created_at: string;
           created_by: string | null;
@@ -1388,9 +1503,11 @@ export type Database = {
           market_locked: boolean;
           name: string;
           onboarding_completed_at: string | null;
+          pack_balance_milli: number;
           plan: Database["public"]["Enums"]["plan_id"];
           plan_period_end: string;
           plan_period_start: string;
+          plan_upgrade_granted_for: string | null;
           slug: string;
           status: Database["public"]["Enums"]["org_status"];
           timezone: string;
@@ -1398,6 +1515,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          billing_flag?: string | null;
           business_address?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -1415,15 +1533,18 @@ export type Database = {
           market_locked?: boolean;
           name: string;
           onboarding_completed_at?: string | null;
+          pack_balance_milli?: number;
           plan?: Database["public"]["Enums"]["plan_id"];
           plan_period_end?: string;
           plan_period_start?: string;
+          plan_upgrade_granted_for?: string | null;
           slug: string;
           status?: Database["public"]["Enums"]["org_status"];
           timezone?: string;
           updated_at?: string;
         };
         Update: {
+          billing_flag?: string | null;
           business_address?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -1441,9 +1562,11 @@ export type Database = {
           market_locked?: boolean;
           name?: string;
           onboarding_completed_at?: string | null;
+          pack_balance_milli?: number;
           plan?: Database["public"]["Enums"]["plan_id"];
           plan_period_end?: string;
           plan_period_start?: string;
+          plan_upgrade_granted_for?: string | null;
           slug?: string;
           status?: Database["public"]["Enums"]["org_status"];
           timezone?: string;
@@ -1569,6 +1692,73 @@ export type Database = {
           },
         ];
       };
+      subscriptions: {
+        Row: {
+          cancel_at: string | null;
+          checkout_id: string | null;
+          created_at: string;
+          current_period_end: string | null;
+          id: string;
+          last_payment_failed_at: string | null;
+          org_id: string;
+          payment_country: string | null;
+          plan: Database["public"]["Enums"]["plan_id"];
+          provider: Database["public"]["Enums"]["billing_provider"];
+          provider_customer_id: string | null;
+          provider_sub_id: string | null;
+          status: Database["public"]["Enums"]["subscription_status"];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cancel_at?: string | null;
+          checkout_id?: string | null;
+          created_at?: string;
+          current_period_end?: string | null;
+          id?: string;
+          last_payment_failed_at?: string | null;
+          org_id: string;
+          payment_country?: string | null;
+          plan: Database["public"]["Enums"]["plan_id"];
+          provider: Database["public"]["Enums"]["billing_provider"];
+          provider_customer_id?: string | null;
+          provider_sub_id?: string | null;
+          status?: Database["public"]["Enums"]["subscription_status"];
+          updated_at?: string;
+        };
+        Update: {
+          cancel_at?: string | null;
+          checkout_id?: string | null;
+          created_at?: string;
+          current_period_end?: string | null;
+          id?: string;
+          last_payment_failed_at?: string | null;
+          org_id?: string;
+          payment_country?: string | null;
+          plan?: Database["public"]["Enums"]["plan_id"];
+          provider?: Database["public"]["Enums"]["billing_provider"];
+          provider_customer_id?: string | null;
+          provider_sub_id?: string | null;
+          status?: Database["public"]["Enums"]["subscription_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_checkout_id_fkey";
+            columns: ["checkout_id"];
+            isOneToOne: true;
+            referencedRelation: "billing_checkouts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "subscriptions_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       usage_events: {
         Row: {
           at: string;
@@ -1684,6 +1874,16 @@ export type Database = {
     Functions: {
       admin_rollup: { Args: { p_since: string }; Returns: Json };
       ai_spend_gate: { Args: { p_est_cost_usd: number }; Returns: string };
+      apply_plan_change: {
+        Args: {
+          p_allowance: number;
+          p_old_allowance: number;
+          p_org: string;
+          p_period_end: string;
+          p_plan: Database["public"]["Enums"]["plan_id"];
+        };
+        Returns: Json;
+      };
       brand_centroid: { Args: { p_brand: string; p_model: string }; Returns: string };
       brand_document_stats: {
         Args: { p_brand: string };
@@ -1752,6 +1952,16 @@ export type Database = {
         };
       };
       complete_onboarding: { Args: { p_org: string }; Returns: undefined };
+      complete_pack_purchase: {
+        Args: {
+          p_amount_minor: number;
+          p_checkout: string;
+          p_currency: string;
+          p_provider: Database["public"]["Enums"]["billing_provider"];
+          p_provider_ref: string;
+        };
+        Returns: Json;
+      };
       create_organization: {
         Args: {
           p_invite_code?: string;
@@ -1761,6 +1971,7 @@ export type Database = {
           p_user: string;
         };
         Returns: {
+          billing_flag: string | null;
           business_address: string | null;
           created_at: string;
           created_by: string | null;
@@ -1778,9 +1989,11 @@ export type Database = {
           market_locked: boolean;
           name: string;
           onboarding_completed_at: string | null;
+          pack_balance_milli: number;
           plan: Database["public"]["Enums"]["plan_id"];
           plan_period_end: string;
           plan_period_start: string;
+          plan_upgrade_granted_for: string | null;
           slug: string;
           status: Database["public"]["Enums"]["org_status"];
           timezone: string;
@@ -1845,6 +2058,7 @@ export type Database = {
       set_org_market: {
         Args: { p_market: Database["public"]["Enums"]["market"]; p_org: string };
         Returns: {
+          billing_flag: string | null;
           business_address: string | null;
           created_at: string;
           created_by: string | null;
@@ -1862,9 +2076,11 @@ export type Database = {
           market_locked: boolean;
           name: string;
           onboarding_completed_at: string | null;
+          pack_balance_milli: number;
           plan: Database["public"]["Enums"]["plan_id"];
           plan_period_end: string;
           plan_period_start: string;
+          plan_upgrade_granted_for: string | null;
           slug: string;
           status: Database["public"]["Enums"]["org_status"];
           timezone: string;
@@ -1896,7 +2112,10 @@ export type Database = {
         | "post"
         | "undo"
         | "archive";
+      billing_provider: "stripe" | "paystack" | "mock";
       campaign_status: "draft" | "awaiting_approval" | "active" | "paused" | "completed";
+      checkout_kind: "subscription" | "credit_pack";
+      checkout_status: "pending" | "paid" | "failed" | "expired";
       currency: "GBP" | "NGN";
       document_source: "upload" | "paste" | "url";
       document_status: "uploading" | "queued" | "processing" | "ready" | "failed";
@@ -1942,6 +2161,7 @@ export type Database = {
       send_status:
         "queued" | "sent" | "delivered" | "failed" | "bounced" | "complained" | "skipped";
       signup_mode: "open" | "invite" | "closed";
+      subscription_status: "active" | "past_due" | "non_renewing" | "cancelled" | "incomplete";
       version_source: "ai" | "human_edit" | "ai_regen";
     };
     CompositeTypes: {
@@ -2068,7 +2288,10 @@ export const Constants = {
         "undo",
         "archive",
       ],
+      billing_provider: ["stripe", "paystack", "mock"],
       campaign_status: ["draft", "awaiting_approval", "active", "paused", "completed"],
+      checkout_kind: ["subscription", "credit_pack"],
+      checkout_status: ["pending", "paid", "failed", "expired"],
       currency: ["GBP", "NGN"],
       document_source: ["upload", "paste", "url"],
       document_status: ["uploading", "queued", "processing", "ready", "failed"],
@@ -2121,6 +2344,7 @@ export const Constants = {
       score_band: ["hot", "warm", "cold"],
       send_status: ["queued", "sent", "delivered", "failed", "bounced", "complained", "skipped"],
       signup_mode: ["open", "invite", "closed"],
+      subscription_status: ["active", "past_due", "non_renewing", "cancelled", "incomplete"],
       version_source: ["ai", "human_edit", "ai_regen"],
     },
   },

@@ -7,16 +7,33 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { requireFounderAdmin } from "@/lib/auth/session";
 import { aiStats } from "@/lib/admin/ai-stats";
 import { loadGuardrails, type Tile } from "@/lib/admin/guardrail-data";
+import { billingMode, type BillingMode } from "@/lib/billing/mode";
+import { CREDIT_PACKS } from "@/lib/credits/plans";
 import { createSupabaseServiceClient } from "@/lib/db/service";
+import { parseEnv } from "@/lib/env";
 
 import {
   AiControlsForm,
+  ClearFlagButton,
+  CreditPackPricesForm,
   CreateInviteForm,
   EmailControlsForm,
   ExchangeRateForm,
   ResumeEmailButton,
   SignupSettingsForm,
 } from "./forms";
+
+/** Outside render: reading the clock in a component body is impure. */
+function daysAgoIso(days: number) {
+  return new Date(Date.now() - days * 86_400_000).toISOString();
+}
+
+const MODE_LABEL: Record<BillingMode, string> = {
+  live: "LIVE (real money)",
+  test: "test mode",
+  mock: "local test checkout",
+  off: "not set up",
+};
 
 export const metadata: Metadata = { title: "Founder admin", robots: { index: false } };
 
@@ -28,25 +45,62 @@ export default async function AdminPage() {
   const db = createSupabaseServiceClient();
   if (!db) return <p className="p-8">Set SUPABASE_SERVICE_ROLE_KEY to use the admin.</p>;
 
-  const [{ data: settings }, { data: invites }, { data: orgs }, stats, { data: pausedOrgs }, g] =
-    await Promise.all([
-      db.from("app_settings").select("*").eq("id", true).single(),
-      db.from("beta_invites").select("*").order("created_at", { ascending: false }).limit(50),
-      db
-        .from("organizations")
-        .select(
-          "id, name, slug, market, plan, status, created_at, last_active_at, onboarding_completed_at",
-        )
-        .order("created_at", { ascending: false })
-        .limit(100),
-      aiStats(db),
-      db
-        .from("organizations")
-        .select("id, name, slug, email_paused_at, email_paused_reason")
-        .not("email_paused_at", "is", null)
-        .order("email_paused_at", { ascending: false }),
-      loadGuardrails(db),
-    ]);
+  const [
+    { data: settings },
+    { data: invites },
+    { data: orgs },
+    stats,
+    { data: pausedOrgs },
+    g,
+    { data: subs },
+    { data: flagged },
+    { data: badEvents },
+    { data: overdue },
+  ] = await Promise.all([
+    db.from("app_settings").select("*").eq("id", true).single(),
+    db.from("beta_invites").select("*").order("created_at", { ascending: false }).limit(50),
+    db
+      .from("organizations")
+      .select(
+        "id, name, slug, market, plan, status, created_at, last_active_at, onboarding_completed_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(100),
+    aiStats(db),
+    db
+      .from("organizations")
+      .select("id, name, slug, email_paused_at, email_paused_reason")
+      .not("email_paused_at", "is", null)
+      .order("email_paused_at", { ascending: false }),
+    loadGuardrails(db),
+    db
+      .from("subscriptions")
+      .select("id, provider, plan, status, current_period_end, organizations(name, slug)")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    db
+      .from("organizations")
+      .select("id, name, market, billing_flag")
+      .not("billing_flag", "is", null)
+      .limit(50),
+    db
+      .from("billing_events")
+      .select("id, provider, type, error, received_at")
+      .not("error", "is", null)
+      .not("error", "like", "Ignored:%")
+      .gte("received_at", daysAgoIso(30))
+      .order("received_at", { ascending: false })
+      .limit(20),
+    // Paid plans whose renewal hasn't been confirmed: usually a webhook problem.
+    db
+      .from("subscriptions")
+      .select("id, provider, plan, current_period_end, organizations(name)")
+      .eq("status", "active")
+      .lt("current_period_end", daysAgoIso(3))
+      .limit(20),
+  ]);
+  const env = parseEnv();
+  const packPricesNgn = (settings?.credit_pack_prices_ngn ?? {}) as Record<string, number>;
   const spent = stats.spentUsd;
 
   return (
@@ -302,6 +356,111 @@ export default async function AdminPage() {
               ))}
             </tbody>
           </table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Billing</CardTitle>
+          <CardDescription>
+            Stripe (UK): {MODE_LABEL[billingMode(env, "stripe")]} · Paystack (NG):{" "}
+            {MODE_LABEL[billingMode(env, "paystack")]}. Plans change only when a signed webhook
+            confirms payment.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div>
+            <p className="mb-2 text-sm font-medium">Nigerian credit pack prices</p>
+            <CreditPackPricesForm
+              packs={CREDIT_PACKS.map((p) => ({ ...p, price: packPricesNgn[p.id] ?? null }))}
+            />
+          </div>
+          {flagged?.length ? (
+            <div>
+              <p className="mb-2 text-sm font-medium">Paid from another country (review)</p>
+              <ul className="flex flex-col gap-2 text-sm">
+                {flagged.map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {o.name}: {o.billing_flag}
+                    </span>
+                    <ClearFlagButton orgId={o.id} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {overdue?.length ? (
+            <div>
+              <p className="mb-2 text-sm font-medium">
+                Renewal not confirmed (check the provider&apos;s webhook log)
+              </p>
+              <ul className="flex flex-col gap-1 text-sm">
+                {overdue.map((s) => (
+                  <li key={s.id}>
+                    {s.organizations?.name} · {s.provider} · {s.plan} · period ended{" "}
+                    {fmt(s.current_period_end)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {badEvents?.length ? (
+            <div>
+              <p className="mb-2 text-sm font-medium">Payment events that need a look (30 days)</p>
+              <ul className="flex flex-col gap-1 text-sm">
+                {badEvents.map((e) => (
+                  <li key={e.id}>
+                    <span className="font-mono text-xs text-muted">
+                      {fmt(e.received_at)} · {e.provider} · {e.type}
+                    </span>{" "}
+                    {e.error}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <div className="overflow-x-auto">
+            <p className="mb-2 text-sm font-medium">Subscriptions</p>
+            {subs?.length ? (
+              <table className="w-full text-sm">
+                <thead className="text-left text-muted">
+                  <tr>
+                    <th className="py-2 pr-4 font-normal">Business</th>
+                    <th className="py-2 pr-4 font-normal">Provider</th>
+                    <th className="py-2 pr-4 font-normal">Plan</th>
+                    <th className="py-2 pr-4 font-normal">Status</th>
+                    <th className="py-2 font-normal">Period ends</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {subs.map((s) => (
+                    <tr key={s.id}>
+                      <td className="py-2 pr-4">{s.organizations?.name}</td>
+                      <td className="py-2 pr-4 capitalize">{s.provider}</td>
+                      <td className="py-2 pr-4 capitalize">{s.plan}</td>
+                      <td className="py-2 pr-4">
+                        <Badge
+                          tone={
+                            s.status === "past_due"
+                              ? "pending"
+                              : s.status === "active"
+                                ? "approve"
+                                : "outline"
+                          }
+                        >
+                          {s.status.replace("_", " ")}
+                        </Badge>
+                      </td>
+                      <td className="py-2">{fmt(s.current_period_end)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-sm text-muted">No subscriptions yet.</p>
+            )}
+          </div>
         </CardContent>
       </Card>
 

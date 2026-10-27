@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireFounderAdmin } from "@/lib/auth/session";
+import { CREDIT_PACKS } from "@/lib/credits/plans";
 import { createSupabaseServiceClient } from "@/lib/db/service";
 
 export interface AdminState {
@@ -191,4 +192,44 @@ export async function saveExchangeRate(_prev: AdminState, formData: FormData): P
     .insert({ actor: user.id, action: "exchange_rate", payload: { gbp_per_usd: value } });
   revalidatePath("/admin");
   return { ok: true, message: "Saved." };
+}
+
+/** NG credit pack prices in whole naira. Blank = not on sale (spec §5: Joshua sets these). */
+export async function saveCreditPackPrices(
+  _prev: AdminState,
+  formData: FormData,
+): Promise<AdminState> {
+  const { db, user } = await adminDb();
+  const prices: Record<string, number> = {};
+  for (const pack of CREDIT_PACKS) {
+    const raw = String(formData.get(pack.id) ?? "")
+      .replace(/[₦,\s]/g, "")
+      .trim();
+    if (!raw) continue;
+    const v = z.coerce.number().int().min(100).max(10_000_000).safeParse(raw);
+    if (!v.success) return { message: `Enter a whole naira amount for ${pack.credits} credits.` };
+    prices[pack.id] = v.data;
+  }
+  const { error } = await db
+    .from("app_settings")
+    .update({ credit_pack_prices_ngn: prices })
+    .eq("id", true);
+  if (error) return { message: error.message };
+  await db
+    .from("admin_audit")
+    .insert({ actor: user.id, action: "credit_pack_prices", payload: prices });
+  revalidatePath("/admin");
+  return { ok: true, message: "Saved." };
+}
+
+/** Clears the "paid from another country" flag after you've reviewed it. */
+export async function clearBillingFlag(orgId: string): Promise<AdminState> {
+  const { db, user } = await adminDb();
+  const id = z.string().uuid().parse(orgId);
+  await db.from("organizations").update({ billing_flag: null }).eq("id", id);
+  await db
+    .from("admin_audit")
+    .insert({ actor: user.id, action: "billing_flag_cleared", payload: { org_id: id } });
+  revalidatePath("/admin");
+  return { ok: true };
 }

@@ -158,3 +158,37 @@ See `docs/SECURITY_AUDIT.md`. Fixed: invite-code guessing through the Data API, 
 **Tests:** unit 187 · db 70 · e2e 65 + 2 viewport skips (new: multi-channel run with credits, usage events, the daily limit and Review).
 
 **Joshua to do:** apply migration `20261030000100_tiktok_channel.sql` after `20261029000100_aggregates.sql`.
+
+## M7 — Billing (done, test mode)
+
+**Built**
+
+- **Plan & credits page:** your plan, renewal or end date, credits left (including pack credits, which carry over), allowance, usage this period and credit history. Plan cards in £ or ₦ come from `plans.ts`. NG credit packs. An amber banner and "Update card" appear when a payment fails. Only the owner can pay, and the page labels whether payments are in test mode or not yet on.
+- **Stripe (UK, GBP):** Checkout (card), customer portal for card, switching and cancelling, and webhooks for checkout completed, subscription updated and deleted, invoice paid and invoice payment failed.
+- **Paystack (NG, NGN):** subscriptions through plan codes, one-off credit packs at prices you set in `/admin`, the manage-subscription link, and webhooks for charge success, subscription create, not-renew and disable, and invoice payment failed.
+- **Safety:**
+  - Plans change only on signed, once-only webhooks.
+  - A webhook can only complete our own checkout, for the right org, provider and amount.
+  - Credit rules can't be gamed (D-067), and paid pack credits are never absorbed by the monthly top-up.
+  - A failed payment brings a dunning email and a 14-day grace period from the first failure, then a downgrade by a daily background job (D-064).
+  - A payment from a country other than the declared market is flagged, not blocked.
+  - Double subscriptions are flagged for a refund.
+  - Test mode on the hosted site is founder-only (D-068).
+  - The local fake checkout can't run against a hosted database (D-062).
+- **Founder admin → Billing:**
+  - Whether each provider is live, in test mode or not set up.
+  - Pack prices.
+  - Subscriptions.
+  - Flagged payments.
+  - Payment events that need a look.
+  - Renewals not confirmed.
+- **Events emitted:** `upgrade_clicked`, `checkout_started`, `subscription_started`, `subscription_cancelled`, `credit_pack_purchased`.
+- **Verification and review:**
+  - API shapes were checked against the official `stripe` package (API 2026-09-30) and Paystack's OpenAPI spec and dev CLI.
+  - Two independent code reviews were run; every finding was fixed and covered by a test.
+
+**Joshua to do:**
+
+1. Apply `20261031000100_billing.sql`.
+2. Follow GO_LIVE → Billing: Stripe and Paystack test keys, price IDs and plan codes, webhooks, and pack prices.
+3. Decide whether UK prices include VAT.

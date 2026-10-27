@@ -47,6 +47,8 @@ export const envSchema = z.object({
   PAYSTACK_SECRET_KEY: optional,
   PAYSTACK_PLAN_GROWTH_NGN: optional,
   PAYSTACK_PLAN_ADVANCED_NGN: optional,
+  /** Local testing only: "1" turns on the fake checkout when no payment keys are set (D-062). */
+  BILLING_MOCK: optional,
   NEXT_PUBLIC_POSTHOG_KEY: optional,
   NEXT_PUBLIC_POSTHOG_HOST: optional,
   SENTRY_DSN: optional,
