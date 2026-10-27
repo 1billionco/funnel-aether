@@ -1825,6 +1825,40 @@ export type Database = {
           },
         ];
       };
+      waitlist: {
+        Row: {
+          business_name: string | null;
+          consent_text: string;
+          created_at: string;
+          email: string;
+          id: string;
+          invited_at: string | null;
+          ip_hash: string | null;
+          market: Database["public"]["Enums"]["market"] | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_name?: string | null;
+          consent_text: string;
+          created_at?: string;
+          email: string;
+          id?: string;
+          invited_at?: string | null;
+          ip_hash?: string | null;
+          market?: Database["public"]["Enums"]["market"] | null;
+        };
+        Update: {
+          business_name?: string | null;
+          consent_text?: string;
+          created_at?: string;
+          email?: string;
+          id?: string;
+          invited_at?: string | null;
+          ip_hash?: string | null;
+          market?: Database["public"]["Enums"]["market"] | null;
+        };
+        Relationships: [];
+      };
       weekly_summaries: {
         Row: {
           anomalies: NonNullable<Json>;

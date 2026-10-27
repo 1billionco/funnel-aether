@@ -18,9 +18,22 @@ const fraunces = Fraunces({
   preload: false,
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: { default: "Funnel Aether", template: "%s · Funnel Aether" },
-  description: "Your whole marketing funnel in one place — AI drafts, you decide.",
+  description: "Your whole marketing funnel in one place. AI drafts, you decide.",
+  applicationName: "Funnel Aether",
+  openGraph: {
+    type: "website",
+    siteName: "Funnel Aether",
+    locale: "en_GB",
+    title: "Funnel Aether: AI drafts, you decide",
+    description:
+      "Posts, emails and WhatsApp messages in your brand's voice, scored leads and follow-ups, for small businesses in the UK and Nigeria. You approve everything.",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

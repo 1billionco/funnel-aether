@@ -192,3 +192,30 @@ See `docs/SECURITY_AUDIT.md`. Fixed: invite-code guessing through the Data API, 
 1. Apply `20261031000100_billing.sql`.
 2. Follow GO_LIVE → Billing: Stripe and Paystack test keys, price IDs and plan codes, webhooks, and pack prices.
 3. Decide whether UK prices include VAT.
+
+## M8 — Marketing site, legal drafts, polish (done)
+
+**Built**
+
+- **Landing page:** hero, how it works (AI drafts / you decide for each of the 5 phases), "made for how you work" (UK services / NG retail), pricing preview, FAQ, waitlist call to action.
+- **Pricing (`/pricing`):** £/₦ switch with a country default; plans from `plans.ts`.
+- **Waitlist** (D-072).
+- **Privacy notice and terms:** drafts with placeholders, including the processor section (D-071).
+- **Cookie consent:** PostHog only after consent; no banner while analytics is off (D-070).
+- **SEO:** metadata and canonical URLs, Open Graph share image, `robots.txt` (app, admin, forms and APIs disallowed), `sitemap.xml`.
+- **Accessibility:** axe WCAG 2.1 A/AA checks on 7 public and 9 app pages, light and dark, desktop and 360px. All clean after fixing:
+  - the unnamed logo link in the mobile top bar;
+  - the keyboard-unreachable scrolling table;
+  - the lead form's business name coloured with the brand colour, which failed contrast in dark mode;
+  - the heading order on Today and Plan & credits.
+- **Mobile Lighthouse performance** (local production build, simulated mobile throttling): Today 93–97, Review 94–97, lead form 97–99, home 94, pricing 95–97. Accessibility, best practices and SEO are 98–100. Today in Lite mode: 98–99.
+- **Founder admin:** waitlist list.
+
+**Known gap (not in M8's list, needed before real users):** Settings → Data & privacy (self-serve export and organisation deletion with a grace period, spec §7.4 #9 and §9).
+
+**Joshua to do:**
+
+- Apply `20261101000100_waitlist.sql`.
+- Set `NEXT_PUBLIC_SITE_URL` to the final domain, so share images and the sitemap use it.
+- Have a lawyer review `/privacy` and `/terms` and fill in the [placeholders].
+- Optionally add PostHog (EU) keys.

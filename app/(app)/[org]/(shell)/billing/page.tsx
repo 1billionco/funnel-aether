@@ -160,7 +160,10 @@ export default async function BillingPage({ params, searchParams }: PageProps<"/
       <Card>
         <CardHeader>
           <CardDescription>Your plan</CardDescription>
-          <CardTitle className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display text-2xl font-normal">
+          <CardTitle
+            as="h2"
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display text-2xl font-normal"
+          >
             {PLANS[org.plan].name}
             <span className="font-sans text-base text-muted">
               {price ? `${formatMoney(price, org.currency)} a month` : "Free"}
@@ -320,7 +323,13 @@ export default async function BillingPage({ params, searchParams }: PageProps<"/
           Credit history
         </h2>
         {ledger?.length ? (
-          <div className="overflow-x-auto rounded-card border border-line bg-surface">
+          // Focusable so keyboard users can scroll it sideways on a phone.
+          <div
+            role="region"
+            aria-labelledby="ledger-title"
+            tabIndex={0}
+            className="overflow-x-auto rounded-card border border-line bg-surface"
+          >
             <table className="w-full text-sm">
               <thead className="text-left text-muted">
                 <tr className="border-b border-line">

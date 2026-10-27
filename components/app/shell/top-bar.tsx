@@ -28,6 +28,7 @@ export function TopBar({
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-paper/95 px-3 backdrop-blur md:px-6">
       <Wordmark
         href={`/${slug}/today`}
+        label="Funnel Aether: go to Today"
         className="lg:hidden [&>span:last-child]:hidden sm:[&>span:last-child]:inline"
       />
       <DropdownMenu>

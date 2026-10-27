@@ -5,6 +5,7 @@ import { LiteHint } from "@/components/app/shell/lite-hint";
 import { MobileNav } from "@/components/app/shell/mobile-nav";
 import { Sidebar } from "@/components/app/shell/sidebar";
 import { TopBar } from "@/components/app/shell/top-bar";
+import { ConsentGate } from "@/components/marketing/consent-gate";
 import { ToastProvider } from "@/components/ui/toast";
 import { limit, planName } from "@/lib/credits/plans";
 import { getMemberships, requireOrg } from "@/lib/auth/session";
@@ -47,6 +48,7 @@ export default async function ShellLayout({ children, params }: LayoutProps<"/[o
           </main>
         </div>
         <MobileNav slug={slug} pending={counts.pending} />
+        <ConsentGate />
       </div>
     </ToastProvider>
   );

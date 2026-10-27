@@ -71,7 +71,14 @@ export default async function HostedFormPage({ params, searchParams }: PageProps
     >
       <div className={embed ? "" : "w-full max-w-lg"}>
         {!embed ? (
-          <p className="mb-6 text-sm font-medium" style={{ color: form.accent }}>
+          // The business's colour as a marker, not as text colour: an owner-picked colour
+          // can't be relied on for readable contrast in both light and dark themes.
+          <p className="mb-6 flex items-center gap-2 text-sm font-medium text-ink">
+            <span
+              aria-hidden
+              className="size-2.5 rounded-full"
+              style={{ backgroundColor: form.accent }}
+            />
             {form.org.name}
           </p>
         ) : null}

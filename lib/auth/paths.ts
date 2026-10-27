@@ -13,6 +13,9 @@ const PUBLIC_PREFIXES = [
   "/privacy",
   "/terms",
   "/waitlist",
+  // Link-preview images for the marketing pages (crawlers aren't signed in).
+  "/opengraph-image",
+  "/twitter-image",
 ];
 
 export function isPublicPath(pathname: string): boolean {

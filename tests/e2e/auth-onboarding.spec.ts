@@ -18,7 +18,7 @@ test.describe("sign-up and onboarding", () => {
 
     await page.goto("/");
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
-    await page.getByRole("link", { name: "Join with an invite code" }).click();
+    await page.getByRole("link", { name: "I have an invite code" }).click();
     await expect(page).toHaveURL(/\/sign-up/);
     await choosePasswordTab(page);
     await page.getByLabel("Your name").fill("Chinedu Okafor");

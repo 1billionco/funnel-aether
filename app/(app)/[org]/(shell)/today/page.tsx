@@ -52,7 +52,9 @@ export default async function TodayPage({ params }: PageProps<"/[org]/today">) {
         <Card className="border-primary/30">
           <CardHeader>
             <CardDescription>Next best step</CardDescription>
-            <CardTitle className="font-display text-xl font-normal">{loop.next.cta}</CardTitle>
+            <CardTitle as="h2" className="font-display text-xl font-normal">
+              {loop.next.cta}
+            </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted">

@@ -300,3 +300,19 @@ Stripe checkout is card-only, since delayed methods such as Bacs would need asyn
 ## D-068 · Test-mode payments on the hosted site are founder-only (M7, from review)
 
 Test keys move no real money, but a completed test checkout grants a real plan and real AI credits on the production database. On a hosted site, test-mode checkout is therefore only available to founder admins (for your own end-to-end checks); everyone else sees "Payments are being tested at the moment. Upgrades open soon." Locally anyone can test. Live keys lift the restriction.
+
+## D-069 · Marketing site: honest copy, plan facts from one place (M8)
+
+The landing, pricing and waitlist pages describe only what the product does today. There are no testimonials, user counts or statistics (CLAUDE.md), and the hero card is labelled as an example. Plan prices and limits on `/pricing` come from the same `plans.ts` and `planLines()` as the in-app billing page, so they can't drift apart. The currency defaults from the host's country header (Netlify `x-nf-geo` / `x-country`) as a hint only, with a £/₦ switch. The pages are server-rendered with almost no JavaScript (mobile Lighthouse 94–97).
+
+## D-070 · Cookie banner only when there's something to consent to (M8)
+
+Sign-in, theme, Lite mode and the consent choice itself are essential cookies. Until a PostHog key is configured there are no non-essential cookies, so no banner is shown. Once `NEXT_PUBLIC_POSTHOG_KEY` is set, the banner appears on the marketing site and in the app, never on public lead forms (those visitors are the businesses' leads). "Accept" and "No thanks" are equally prominent, and PostHog loads only after Accept. The choice is read on the server, so returning visitors see no flash. The footer's Cookies link reopens it. The PostHog loader mirrors the official snippet's stub-and-load mechanics; check it once a real key is added.
+
+## D-071 · Legal pages are drafts with placeholders (M8)
+
+The privacy notice and terms are written from how the product actually works (`docs/PRIVACY_NOTES.md`). They carry a visible "Draft, being reviewed by a lawyer" banner and the `<!-- DRAFT: needs review -->` marker. Anything only Joshua or a lawyer can decide is a [placeholder]: the legal entity, contacts, retention periods, transfer mechanism, VAT, refunds, liability and governing law. The terms include the processor (DPA) section that spec §9 requires, flagged for review against UK GDPR Art. 28 and the NDPA 2023.
+
+## D-072 · Waitlist (M8)
+
+`/waitlist` stores an email, country, optional business name and the exact consent sentence with a timestamp. It works without JavaScript and is protected by a honeypot and a per-IP rate limit. Writes go only through the server, and the list is readable only in the founder admin. A repeat sign-up gets the same "you're on the list" answer, so the form can't be used to check who has signed up. Invite codes still work at `/sign-up`.

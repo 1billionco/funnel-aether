@@ -35,4 +35,9 @@ describe("safeNextPath", () => {
     "/%09/evil.test".replace("%09", "\t"),
     "/a\\b",
   ])("rejects %s", (p) => expect(safeNextPath(p, "/home")).toBe("/home"));
+  it("lets crawlers fetch the marketing pages and their link-preview image", () => {
+    for (const p of ["/pricing", "/waitlist", "/privacy", "/terms", "/opengraph-image"])
+      expect(isPublicPath(p)).toBe(true);
+    expect(isPublicPath("/admin")).toBe(false);
+  });
 });

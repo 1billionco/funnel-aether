@@ -56,6 +56,7 @@ export default async function AdminPage() {
     { data: flagged },
     { data: badEvents },
     { data: overdue },
+    { data: waitlist, count: waitlistCount },
   ] = await Promise.all([
     db.from("app_settings").select("*").eq("id", true).single(),
     db.from("beta_invites").select("*").order("created_at", { ascending: false }).limit(50),
@@ -98,6 +99,11 @@ export default async function AdminPage() {
       .eq("status", "active")
       .lt("current_period_end", daysAgoIso(3))
       .limit(20),
+    db
+      .from("waitlist")
+      .select("id, email, market, business_name, created_at, invited_at", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .limit(25),
   ]);
   const env = parseEnv();
   const packPricesNgn = (settings?.credit_pack_prices_ngn ?? {}) as Record<string, number>;
@@ -461,6 +467,42 @@ export default async function AdminPage() {
               <p className="text-sm text-muted">No subscriptions yet.</p>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Waitlist</CardTitle>
+          <CardDescription>
+            {waitlistCount ?? 0} {waitlistCount === 1 ? "person" : "people"} asked to join. Each
+            agreed to be emailed about beta access.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          {waitlist?.length ? (
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted">
+                <tr>
+                  <th className="py-2 pr-4 font-normal">Email</th>
+                  <th className="py-2 pr-4 font-normal">Country</th>
+                  <th className="py-2 pr-4 font-normal">Business</th>
+                  <th className="py-2 font-normal">Joined</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {waitlist.map((w) => (
+                  <tr key={w.id}>
+                    <td className="py-2 pr-4">{w.email}</td>
+                    <td className="py-2 pr-4">{w.market ?? "—"}</td>
+                    <td className="py-2 pr-4">{w.business_name ?? "—"}</td>
+                    <td className="py-2">{fmt(w.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="text-sm text-muted">Nobody yet.</p>
+          )}
         </CardContent>
       </Card>
 
