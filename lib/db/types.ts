@@ -1508,6 +1508,7 @@ export type Database = {
           plan_period_end: string;
           plan_period_start: string;
           plan_upgrade_granted_for: string | null;
+          purge_after: string | null;
           slug: string;
           status: Database["public"]["Enums"]["org_status"];
           timezone: string;
@@ -1538,6 +1539,7 @@ export type Database = {
           plan_period_end?: string;
           plan_period_start?: string;
           plan_upgrade_granted_for?: string | null;
+          purge_after?: string | null;
           slug: string;
           status?: Database["public"]["Enums"]["org_status"];
           timezone?: string;
@@ -1567,6 +1569,7 @@ export type Database = {
           plan_period_end?: string;
           plan_period_start?: string;
           plan_upgrade_granted_for?: string | null;
+          purge_after?: string | null;
           slug?: string;
           status?: Database["public"]["Enums"]["org_status"];
           timezone?: string;
@@ -2028,6 +2031,7 @@ export type Database = {
           plan_period_end: string;
           plan_period_start: string;
           plan_upgrade_granted_for: string | null;
+          purge_after: string | null;
           slug: string;
           status: Database["public"]["Enums"]["org_status"];
           timezone: string;
@@ -2076,6 +2080,7 @@ export type Database = {
         Args: { p_actual_cost_usd?: number; p_reservation: string };
         Returns: number;
       };
+      request_org_deletion: { Args: { p_confirm: string; p_org: string }; Returns: Json };
       reserve_generation: {
         Args: {
           p_allowance: number;
@@ -2115,6 +2120,7 @@ export type Database = {
           plan_period_end: string;
           plan_period_start: string;
           plan_upgrade_granted_for: string | null;
+          purge_after: string | null;
           slug: string;
           status: Database["public"]["Enums"]["org_status"];
           timezone: string;

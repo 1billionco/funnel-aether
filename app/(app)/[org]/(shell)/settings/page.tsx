@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/app/coming-soon";
 import { LiteModeToggle, OrganizationForm, ProfileForm } from "@/components/app/settings-forms";
+import { DataPrivacy } from "@/components/app/data-privacy";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,7 +46,7 @@ export default async function SettingsPage({ params }: PageProps<"/[org]/setting
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>You</CardTitle>
+            <CardTitle as="h2">You</CardTitle>
           </CardHeader>
           <CardContent>
             <ProfileForm slug={slug} fullName={profile?.full_name ?? ""} email={user.email ?? ""} />
@@ -54,7 +55,7 @@ export default async function SettingsPage({ params }: PageProps<"/[org]/setting
 
         <Card>
           <CardHeader>
-            <CardTitle>Your business</CardTitle>
+            <CardTitle as="h2">Your business</CardTitle>
           </CardHeader>
           <CardContent>
             <OrganizationForm
@@ -68,7 +69,7 @@ export default async function SettingsPage({ params }: PageProps<"/[org]/setting
 
         <Card>
           <CardHeader>
-            <CardTitle>Display</CardTitle>
+            <CardTitle as="h2">Display</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <LiteModeToggle on={lite} />
@@ -81,7 +82,7 @@ export default async function SettingsPage({ params }: PageProps<"/[org]/setting
 
         <Card>
           <CardHeader>
-            <CardTitle>Team</CardTitle>
+            <CardTitle as="h2">Team</CardTitle>
             <CardDescription>
               {(members ?? []).length} of {seats} seat{seats === 1 ? "" : "s"} used. Inviting
               teammates comes with the Advanced plan.
@@ -109,12 +110,18 @@ export default async function SettingsPage({ params }: PageProps<"/[org]/setting
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Data &amp; privacy</CardTitle>
+            <CardTitle as="h2">Data &amp; privacy</CardTitle>
             <CardDescription>
-              Exporting all your data and deleting your business are coming in a later update. Until
-              then, email the founder and we&apos;ll do it within 30 days.
+              {role === "owner"
+                ? "Your data, your call."
+                : "Only the account owner can download all the business's data or delete the business."}
             </CardDescription>
           </CardHeader>
+          {role === "owner" ? (
+            <CardContent>
+              <DataPrivacy slug={slug} orgName={org.name} />
+            </CardContent>
+          ) : null}
         </Card>
       </div>
     </>

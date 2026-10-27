@@ -75,7 +75,7 @@ Payments stay off (plans visible, upgrade buttons explain) until these are set. 
 
 ## Marketing site (M8)
 
-- [ ] Apply migration `20261101000100_waitlist.sql`. The waitlist shows in `/admin`.
+- [ ] Apply migrations `20261101000100_waitlist.sql` (the waitlist shows in `/admin`) and `20261102000100_data_privacy.sql` (self-serve export and deletion).
 - [ ] `NEXT_PUBLIC_SITE_URL` must be the public address (your own domain once you have it). Share images, canonical links and the sitemap use it.
 - [ ] Legal review of `/privacy` and `/terms`. Fill every [placeholder]: legal entity and address, contact email, ICO number, retention periods, transfer mechanism, VAT, refunds, liability, governing law. Then remove the draft banner.
 - [ ] Optional: PostHog (EU cloud). Set `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com`, then redeploy. The cookie banner appears automatically, and analytics load only after someone accepts.

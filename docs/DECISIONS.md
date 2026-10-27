@@ -316,3 +316,10 @@ The privacy notice and terms are written from how the product actually works (`d
 ## D-072 · Waitlist (M8)
 
 `/waitlist` stores an email, country, optional business name and the exact consent sentence with a timestamp. It works without JavaScript and is protected by a honeypot and a per-IP rate limit. Writes go only through the server, and the list is readable only in the founder admin. A repeat sign-up gets the same "you're on the list" answer, so the form can't be used to check who has signed up. Invite codes still work at `/sign-up`.
+
+## D-073 · Self-serve export and deletion (spec §7.4 #9, §9)
+
+- **Export:** owners can download a zip (`data.json` covering every tenant table plus product events, `leads.csv`, `README.txt`). It's read through RLS as the owner, so it can only ever contain that business's rows; product events, which members can't read, are fetched server-side filtered by org. Embedding vectors are left out. The zip is written by a small stored-only writer instead of a dependency, checked against Python's `zipfile`. Rate-limited to 3 per 10 minutes.
+- **Deletion:** the owner types the business name. `request_org_deletion` re-checks owner, name and "no live paid plan" in SQL, so nobody keeps paying for a deleted business. The business is hidden at once and erased after 30 days (`purge_after`) by a daily background job: stored files first, then the org row, which cascades to all tenant data.
+- **Restore:** possible from `/admin` until the purge date.
+- User accounts aren't deleted with a business; see the RUNBOOK.

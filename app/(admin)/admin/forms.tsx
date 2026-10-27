@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 
 import {
   clearBillingFlag,
+  restoreOrg,
   createInvite,
   resumeOrgEmail,
   saveAiControls,
@@ -261,5 +262,23 @@ export function ClearFlagButton({ orgId }: { orgId: string }) {
     >
       Mark reviewed
     </Button>
+  );
+}
+
+export function RestoreOrgButton({ orgId }: { orgId: string }) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <span className="flex items-center gap-2">
+      <Button
+        size="sm"
+        variant="outline"
+        loading={pending}
+        onClick={() => start(async () => setMsg((await restoreOrg(orgId)).message ?? null))}
+      >
+        Restore
+      </Button>
+      {msg ? <span className="text-sm text-muted">{msg}</span> : null}
+    </span>
   );
 }

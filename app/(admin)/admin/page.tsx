@@ -16,6 +16,7 @@ import {
   AiControlsForm,
   ClearFlagButton,
   CreditPackPricesForm,
+  RestoreOrgButton,
   CreateInviteForm,
   EmailControlsForm,
   ExchangeRateForm,
@@ -63,7 +64,7 @@ export default async function AdminPage() {
     db
       .from("organizations")
       .select(
-        "id, name, slug, market, plan, status, created_at, last_active_at, onboarding_completed_at",
+        "id, name, slug, market, plan, status, created_at, last_active_at, onboarding_completed_at, deleted_at, purge_after",
       )
       .order("created_at", { ascending: false })
       .limit(100),
@@ -525,7 +526,15 @@ export default async function AdminPage() {
             <tbody className="divide-y divide-line">
               {(orgs ?? []).map((o) => (
                 <tr key={o.id}>
-                  <td className="py-2 pr-4">{o.name}</td>
+                  <td className="py-2 pr-4">
+                    {o.name}
+                    {o.deleted_at ? (
+                      <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
+                        Deleted · erased on {fmt(o.purge_after)}
+                        <RestoreOrgButton orgId={o.id} />
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="py-2 pr-4">{o.market}</td>
                   <td className="py-2 pr-4 capitalize">{o.plan}</td>
                   <td className="py-2 pr-4">

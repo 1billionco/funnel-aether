@@ -21,8 +21,10 @@ Stuck drafts: the `sweep-drafts` scheduled function marks drafts stuck in "gener
 
 ## Restoring a deleted organisation within the grace period
 
-_To do (M1/M9)._
+When an owner deletes a business (Settings → Data & privacy), it disappears at once: its pages 404, public forms close, and the campaign sender skips it. It is erased by the daily `purge-deleted-orgs` job once `purge_after` (30 days later) has passed. To undo it before then, go to `/admin` → Businesses, find the row marked "Deleted · erased on …" and press **Restore**. This is logged in `admin_audit`. Campaigns and forms come back exactly as they were. After `purge_after`, the data is gone and can't be restored.
 
 ## Handling a data-subject request (export / erasure)
 
-_To do (M1/M9)._
+- **A business owner asks for their data:** they can download it themselves (Settings → Data & privacy → Download all data: a zip with `data.json` and `leads.csv`). If they can't sign in, verify who they are, then sign in as founder and run the same export for them.
+- **A business owner asks for erasure:** they can delete the business themselves; it's erased after 30 days. Their user account (email and sign-in) remains, because people can belong to more than one business. To remove the account too, delete the user in Supabase → Authentication after their businesses are gone.
+- **A lead asks (we're the processor):** pass the request to the business that collected their details, as the privacy notice says, and help them. To find which business: `select o.name from leads l join organizations o on o.id = l.org_id where lower(l.email) = lower('<email>');`. A lead can always unsubscribe themselves from any email.

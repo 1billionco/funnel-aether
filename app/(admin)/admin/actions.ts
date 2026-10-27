@@ -233,3 +233,23 @@ export async function clearBillingFlag(orgId: string): Promise<AdminState> {
   revalidatePath("/admin");
   return { ok: true };
 }
+
+/** Undoes a business deletion within its 30-day grace period (docs/RUNBOOK.md). */
+export async function restoreOrg(orgId: string): Promise<AdminState> {
+  const { db, user } = await adminDb();
+  const id = z.string().uuid().parse(orgId);
+  const { data, error } = await db
+    .from("organizations")
+    .update({ deleted_at: null, purge_after: null })
+    .eq("id", id)
+    .not("deleted_at", "is", null)
+    .gt("purge_after", new Date().toISOString())
+    .select("id");
+  if (error) return { message: error.message };
+  if (!data?.length) return { message: "Too late to restore: it has been, or is being, erased." };
+  await db
+    .from("admin_audit")
+    .insert({ actor: user.id, action: "org_restored", payload: { org_id: id } });
+  revalidatePath("/admin");
+  return { ok: true, message: "Restored." };
+}

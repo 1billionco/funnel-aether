@@ -40,6 +40,32 @@ export const EXPORT_HEADERS = [
   "notes",
 ] as const;
 
+/** One lead as an export row, in EXPORT_HEADERS order (consent shown as it stands now). */
+export function leadCsvRow(l: Record<string, unknown>): unknown[] {
+  const utm = (l.utm ?? {}) as Record<string, string>;
+  return [
+    l.name,
+    l.email,
+    l.phone,
+    l.company,
+    l.status,
+    l.score,
+    l.score_band,
+    l.source,
+    l.email_marketing_consent && !l.unsubscribed_at ? "yes" : "no",
+    l.consent_at,
+    l.consent_text,
+    l.whatsapp_opt_in ? "yes" : "no",
+    l.unsubscribed_at,
+    utm.utm_source,
+    utm.utm_medium,
+    utm.utm_campaign,
+    l.created_at,
+    l.message,
+    l.notes,
+  ];
+}
+
 export interface ImportRow {
   name?: string;
   email?: string;

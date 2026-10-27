@@ -211,11 +211,11 @@ See `docs/SECURITY_AUDIT.md`. Fixed: invite-code guessing through the Data API, 
 - **Mobile Lighthouse performance** (local production build, simulated mobile throttling): Today 93–97, Review 94–97, lead form 97–99, home 94, pricing 95–97. Accessibility, best practices and SEO are 98–100. Today in Lite mode: 98–99.
 - **Founder admin:** waitlist list.
 
-**Known gap (not in M8's list, needed before real users):** Settings → Data & privacy (self-serve export and organisation deletion with a grace period, spec §7.4 #9 and §9).
+**Also built (spec §7.4 #9, §9):** Settings → Data & privacy: owners download all data as a zip and can delete the business, with a 30-day grace period, a daily purge of data and files, and a Restore button in `/admin` (D-073, RUNBOOK).
 
 **Joshua to do:**
 
-- Apply `20261101000100_waitlist.sql`.
+- Apply `20261101000100_waitlist.sql` and `20261102000100_data_privacy.sql`.
 - Set `NEXT_PUBLIC_SITE_URL` to the final domain, so share images and the sitemap use it.
 - Have a lawyer review `/privacy` and `/terms` and fill in the [placeholders].
 - Optionally add PostHog (EU) keys.

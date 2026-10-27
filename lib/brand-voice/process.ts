@@ -7,7 +7,9 @@ import { chunkText, estimateTokens } from "./chunker";
 import { extractText } from "./extract";
 import { trainingQualityScore } from "./quality";
 
-export const BRAND_DOCS_BUCKET = "brand-docs";
+import { BRAND_DOCS_BUCKET } from "../storage/buckets";
+
+export { BRAND_DOCS_BUCKET };
 const INSERT_BATCH = 100;
 
 export class DocumentProcessingError extends Error {}

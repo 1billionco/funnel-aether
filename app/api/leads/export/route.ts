@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/db/server";
-import { EXPORT_HEADERS, toCsv } from "@/lib/leads/csv";
+import { EXPORT_HEADERS, leadCsvRow, toCsv } from "@/lib/leads/csv";
 
 /**
  * CSV export of an org's leads (members only, via RLS), including consent
@@ -30,30 +30,7 @@ export async function GET(request: NextRequest) {
       .eq("org_id", org.id)
       .order("created_at")
       .range(from, from + 999);
-    for (const l of data ?? []) {
-      const utm = (l.utm ?? {}) as Record<string, string>;
-      rows.push([
-        l.name,
-        l.email,
-        l.phone,
-        l.company,
-        l.status,
-        l.score,
-        l.score_band,
-        l.source,
-        l.email_marketing_consent && !l.unsubscribed_at ? "yes" : "no",
-        l.consent_at,
-        l.consent_text,
-        l.whatsapp_opt_in ? "yes" : "no",
-        l.unsubscribed_at,
-        utm.utm_source,
-        utm.utm_medium,
-        utm.utm_campaign,
-        l.created_at,
-        l.message,
-        l.notes,
-      ]);
-    }
+    for (const l of data ?? []) rows.push(leadCsvRow(l));
     if (!data || data.length < 1000) break;
   }
   const date = new Date().toISOString().slice(0, 10);

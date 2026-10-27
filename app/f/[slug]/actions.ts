@@ -43,11 +43,17 @@ export async function submitPublicForm(
   const { data: form } = await svc
     .from("forms")
     .select(
-      "id, org_id, fields, consent_text, is_active, deleted_at, organizations!inner(plan, market)",
+      "id, org_id, fields, consent_text, is_active, deleted_at, organizations!inner(plan, market, deleted_at)",
     )
     .eq("slug", slug)
     .maybeSingle();
-  if (!form || !form.is_active || form.deleted_at)
+  // A deleted business (within its 30-day grace) takes no new leads, even from a cached page.
+  if (
+    !form ||
+    !form.is_active ||
+    form.deleted_at ||
+    (form.organizations as unknown as { deleted_at: string | null }).deleted_at
+  )
     return { message: "This form is closed.", values };
 
   const parsed = submissionSchema(readFields(form.fields)).safeParse(Object.fromEntries(formData));

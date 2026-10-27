@@ -54,11 +54,11 @@ Our database is in London. **Known gap:** data about Nigerian businesses and the
 
 ## How long we keep it
 
-[Retention periods to confirm.] We keep account data while your account is open. We plan to remove the content (drafts and brand embeddings) of free accounts that haven't been used for 60 days, after an email warning, while keeping the account itself. Paid accounts are not pruned.
+[Retention periods to confirm.] We keep account data while your account is open. We plan to remove the content (drafts and brand embeddings) of free accounts that haven't been used for 60 days, after an email warning, while keeping the account itself. Paid accounts are not pruned. When a business is deleted, its data and files are erased after 30 days; we keep only anonymous records of AI usage costs.
 
 ## Your rights
 
-You can ask to access, correct, delete or export your data, to restrict or object to how we use it, and to withdraw consent at any time. Email [privacy contact email]. If your request is about a lead's data, we'll pass it to the business that collected it.
+You can ask to access, correct, delete or export your data, to restrict or object to how we use it, and to withdraw consent at any time. A business's owner can download all its data and delete the business themselves in Settings → Data & privacy; a deleted business is erased after 30 days. For anything else, email [privacy contact email]. If your request is about a lead's data, we'll pass it to the business that collected it.
 
 You can complain to the Information Commissioner's Office (UK) or the Nigeria Data Protection Commission.
 

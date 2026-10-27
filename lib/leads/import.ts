@@ -6,7 +6,9 @@ import type { Json } from "../db/types";
 import { rescoreLeads } from "./capture";
 import { parseLeadCsv } from "./csv";
 
-export const IMPORTS_BUCKET = "lead-imports";
+import { IMPORTS_BUCKET } from "../storage/buckets";
+
+export { IMPORTS_BUCKET };
 
 export interface ImportJobPayload {
   path: string;

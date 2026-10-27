@@ -31,6 +31,8 @@ export const EVENT_NAMES = [
   "email_clicked",
   "nps_dismissed",
   "waitlist_joined",
+  "data_exported",
+  "org_deleted",
 ] as const;
 
 export type EventName = (typeof EVENT_NAMES)[number];

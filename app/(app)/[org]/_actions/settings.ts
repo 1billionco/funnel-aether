@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { track } from "@/lib/analytics/events";
 import { friendlyError } from "@/lib/auth/errors";
-import { requireOrg } from "@/lib/auth/session";
+import { homePathFor, requireOrg } from "@/lib/auth/session";
 import { marketSchema } from "@/lib/validation/org";
 
 export interface SettingsState {
@@ -74,4 +76,32 @@ export async function saveOrganization(
   }
   revalidatePath(`/${slug}`, "layout");
   return { ok: true, message: "Saved." };
+}
+
+/**
+ * Owner deletes the business (spec §7.4 #9). Checked again in SQL: owner only,
+ * the typed name must match, no live paid plan. Purged after 30 days unless restored.
+ */
+export async function deleteOrganization(
+  slug: string,
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const { db, org, role, user } = await requireOrg(slug);
+  if (role !== "owner") return { message: "Only the owner can delete the business." };
+  const { data, error } = await db.rpc("request_org_deletion", {
+    p_org: org.id,
+    p_confirm: String(formData.get("confirm") ?? ""),
+  });
+  if (error) return { message: "We couldn't delete the business. Please try again." };
+  const r = data as { ok: boolean; reason?: string };
+  if (!r.ok)
+    return {
+      message:
+        r.reason === "has_subscription"
+          ? "Cancel your paid plan in Plan & credits first, so you're not charged for a deleted business."
+          : `Type the business name exactly as shown: ${org.name}`,
+    };
+  await track({ name: "org_deleted", orgId: org.id, userId: user.id });
+  redirect(await homePathFor());
 }
