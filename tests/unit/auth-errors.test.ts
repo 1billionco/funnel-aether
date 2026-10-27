@@ -16,4 +16,9 @@ describe("friendlyError", () => {
     expect(friendlyError("something odd")).toBe("Something went wrong. Please try again.");
     expect(friendlyError(undefined)).toBe("Something went wrong. Please try again.");
   });
+  it("explains Supabase's email sending limit instead of 'something went wrong'", () => {
+    expect(friendlyError("over_email_send_rate_limit")).toMatch(/try again in an hour/);
+    expect(friendlyError("email rate limit exceeded")).toMatch(/try again in an hour/);
+    expect(friendlyError("over_request_rate_limit")).toMatch(/Too many attempts/);
+  });
 });
