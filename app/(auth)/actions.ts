@@ -109,7 +109,10 @@ export async function signUpWithPassword(
       data: parsed.data.fullName ? { full_name: parsed.data.fullName } : undefined,
     },
   });
-  if (error) return { message: friendlyError(error.message), email: parsed.data.email };
+  if (error) {
+    console.error("[auth/sign-up]", error.code ?? "", error.message);
+    return { message: friendlyError(error.code ?? error.message), email: parsed.data.email };
+  }
   if (!data.session) {
     // Email confirmation is on: they finish from the link in their inbox.
     return {
@@ -146,7 +149,9 @@ export async function sendMagicLink(
     },
   });
   // Don't reveal whether an account exists when signing in.
-  if (error && isSignUp) return { message: friendlyError(error.message), email: parsed.data.email };
+  if (error) console.error("[auth/magic-link]", error.code ?? "", error.message);
+  if (error && isSignUp)
+    return { message: friendlyError(error.code ?? error.message), email: parsed.data.email };
   return {
     ok: true,
     email: parsed.data.email,
