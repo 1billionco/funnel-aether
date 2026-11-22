@@ -90,11 +90,32 @@ export function CreateInviteForm() {
           <Label htmlFor="expiresInDays">Expires in days (0 = never)</Label>
           <Input id="expiresInDays" name="expiresInDays" type="number" min={0} defaultValue={30} />
         </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="grantsPlan">Free plan for testers</Label>
+          <Select
+            id="grantsPlan"
+            name="grantsPlan"
+            defaultValue="none"
+            options={[
+              { value: "none", label: "None (Free plan)" },
+              { value: "growth", label: "Growth, free" },
+              { value: "advanced", label: "Advanced, free" },
+            ]}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="grantUntil">Free plan ends on</Label>
+          <Input id="grantUntil" name="grantUntil" type="date" />
+        </div>
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label htmlFor="note">Note</Label>
           <Input id="note" name="note" placeholder="Who is it for?" />
         </div>
       </div>
+      <p className="text-xs text-muted">
+        With a free plan, everyone who joins with this code gets it at no charge until the end date,
+        then moves to Free automatically (keeping their data). Nobody is asked to pay.
+      </p>
       <Status state={state} />
       <Button type="submit" loading={pending} className="self-start">
         Create invite

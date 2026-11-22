@@ -3,7 +3,7 @@ import { getEmailProvider, fromAddress } from "../email/provider";
 import { escapeHtml } from "../email/render";
 import { parseEnv, type Env } from "../env";
 
-type Kind = "payment_failed" | "plan_ended";
+type Kind = "payment_failed" | "plan_ended" | "beta_ended";
 
 /**
  * Billing emails to the organisation's owners (dunning, spec §12 M7). These are
@@ -75,14 +75,23 @@ export function compose(
             `If nothing changes, your plan ends after the final retry and you move to the Free plan. You won't lose your leads, drafts or brand.`,
           ],
         }
-      : {
-          subject: `${orgName} is now on the Free plan`,
-          body: [
-            `Your paid Funnel Aether plan for ${orgName} has ended, so you're on the Free plan now.`,
-            `Your leads, drafts and brand are all still there. Free plan limits apply from today.`,
-            `You can choose a plan again any time: ${billingUrl}`,
-          ],
-        };
+      : kind === "beta_ended"
+        ? {
+            subject: `Your free beta access for ${orgName} has ended`,
+            body: [
+              `Thank you for testing Funnel Aether. Your free beta access for ${orgName} has ended, so you're on the Free plan now.`,
+              `Your leads, drafts and brand are all still there. Free plan limits apply from today.`,
+              `If you'd like to keep the features you've been using, you can choose a plan here: ${billingUrl}`,
+            ],
+          }
+        : {
+            subject: `${orgName} is now on the Free plan`,
+            body: [
+              `Your paid Funnel Aether plan for ${orgName} has ended, so you're on the Free plan now.`,
+              `Your leads, drafts and brand are all still there. Free plan limits apply from today.`,
+              `You can choose a plan again any time: ${billingUrl}`,
+            ],
+          };
   const text = [...lines.body, "", "Funnel Aether"].join("\n\n");
   const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.55;color:#15171F">${lines.body
     .map((p) => `<p>${escapeHtml(p)}</p>`)

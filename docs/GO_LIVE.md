@@ -73,6 +73,13 @@ Payments stay off (plans visible, upgrade buttons explain) until these are set. 
 
 **Going live (later):** swap in the live keys, live price IDs/plan codes and a live webhook endpoint (live and test webhooks are separate), and redeploy. The admin shows "LIVE (real money)" when live keys are in use.
 
+## December beta (free testing)
+
+- [ ] Apply migration `20261122000100_beta_access.sql` (after the billing, waitlist and data-privacy migrations).
+- [ ] In `/admin` → New invite code: set the uses to the number of businesses, the free plan to "Growth, free" (or Advanced), and an end date (e.g. 31 January). Send that code to the testers. They get the plan free until then and move to Free automatically, keeping their data. Nobody is charged.
+- [ ] Watch `/admin` → Billing → Upgrade interest: businesses that pressed "Choose a plan" or "Keep Growth after the beta".
+- [ ] Optional: Google sign-in. The button only appears once it's switched on in Supabase (Authentication → Sign In / Providers → Google, with an OAuth client from Google Cloud; authorised redirect URI `https://<project>.supabase.co/auth/v1/callback`).
+
 ## Marketing site (M8)
 
 - [ ] Apply migrations `20261101000100_waitlist.sql` (the waitlist shows in `/admin`) and `20261102000100_data_privacy.sql` (self-serve export and deletion).

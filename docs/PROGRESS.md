@@ -219,3 +219,12 @@ See `docs/SECURITY_AUDIT.md`. Fixed: invite-code guessing through the Data API, 
 - Set `NEXT_PUBLIC_SITE_URL` to the final domain, so share images and the sitemap use it.
 - Have a lawyer review `/privacy` and `/terms` and fill in the [placeholders].
 - Optionally add PostHog (EU) keys.
+
+## December beta readiness (after M8)
+
+- **Google sign-in fix (D-076):** the button sent everyone to Supabase's raw "provider is not enabled" error. It now only shows when Google sign-in is switched on in Supabase, and a cancelled Google sign-in is explained.
+- **Free beta access (D-074):** invite codes can give Growth or Advanced free until a date, ending automatically.
+- **Willingness to pay (D-075):** plan buttons record interest even while payments are off; `/admin` shows it.
+- **Next.js 16.4.6 (D-077):** security fixes; deploys were at risk.
+
+**Joshua to do:** apply `20261122000100_beta_access.sql` after the M7/M8 migrations. Then, in `/admin`, create the December code: uses = number of businesses, "Growth, free", end date.

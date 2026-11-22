@@ -85,6 +85,7 @@ export default async function BillingPage({ params, searchParams }: PageProps<"/
     ]);
 
   const isOwner = role === "owner";
+  const betaUntil = activeBetaUntil(org.beta_plan_until);
   const isFounder = await isFounderAdmin(user, db);
   // Monthly credits are spent first, so this is what's left of what you bought.
   const packCredits = Math.min(org.pack_balance_milli, Math.max(0, org.credit_balance_milli));
@@ -166,18 +167,24 @@ export default async function BillingPage({ params, searchParams }: PageProps<"/
           >
             {PLANS[org.plan].name}
             <span className="font-sans text-base text-muted">
-              {price ? `${formatMoney(price, org.currency)} a month` : "Free"}
+              {betaUntil
+                ? "Free during the beta"
+                : price
+                  ? `${formatMoney(price, org.currency)} a month`
+                  : "Free"}
             </span>
             {sub?.status === "non_renewing" ? <Badge tone="outline">Cancelled</Badge> : null}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <p className="text-sm text-muted">
-            {sub?.status === "non_renewing"
-              ? `Ends on ${date(sub.cancel_at ?? sub.current_period_end)}. After that you move to the Free plan; you keep everything you've made.`
-              : sub
-                ? `Renews on ${date(sub.current_period_end ?? org.plan_period_end)}.`
-                : `Your free credits refresh on ${date(org.plan_period_end)}.`}
+            {betaUntil && !sub
+              ? `You're testing ${PLANS[org.plan].name} free until ${date(betaUntil)}. After that you move to the Free plan automatically and keep everything you've made. Nothing is charged.`
+              : sub?.status === "non_renewing"
+                ? `Ends on ${date(sub.cancel_at ?? sub.current_period_end)}. After that you move to the Free plan; you keep everything you've made.`
+                : sub
+                  ? `Renews on ${date(sub.current_period_end ?? org.plan_period_end)}.`
+                  : `Your free credits refresh on ${date(org.plan_period_end)}.`}
           </p>
           <div className="grid gap-4 sm:grid-cols-3">
             <Stat
@@ -246,7 +253,7 @@ export default async function BillingPage({ params, searchParams }: PageProps<"/
                     </li>
                   ))}
                 </ul>
-                {p === "free" || current ? null : !isOwner ? (
+                {p === "free" || (current && !betaUntil) ? null : !isOwner ? (
                   <p className="text-sm text-muted">Ask the account owner to upgrade.</p>
                 ) : sub ? (
                   <p className="text-sm text-muted">
@@ -261,7 +268,9 @@ export default async function BillingPage({ params, searchParams }: PageProps<"/
                     value={p}
                     variant={p === "growth" ? "primary" : "outline"}
                   >
-                    Choose {PLANS[p].name}
+                    {current && betaUntil
+                      ? `Keep ${PLANS[p].name} after the beta`
+                      : `Choose ${PLANS[p].name}`}
                   </BillingButton>
                 )}
               </li>
@@ -362,6 +371,11 @@ export default async function BillingPage({ params, searchParams }: PageProps<"/
       </section>
     </div>
   );
+}
+
+/** The end of a free beta plan that's still running (outside render: reads the clock). */
+function activeBetaUntil(until: string | null) {
+  return until && Date.parse(until) > Date.now() ? until : null;
 }
 
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {

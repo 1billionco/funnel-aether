@@ -49,3 +49,5 @@ export async function endExpiredGracePeriods(
   }
   return ended;
 }
+
+export { endExpiredBetaPlans } from "./beta";

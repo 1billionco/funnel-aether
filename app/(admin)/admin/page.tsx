@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireFounderAdmin } from "@/lib/auth/session";
 import { aiStats } from "@/lib/admin/ai-stats";
+import { loadUpgradeInterest } from "@/lib/admin/upgrade-interest";
 import { loadGuardrails, type Tile } from "@/lib/admin/guardrail-data";
 import { billingMode, type BillingMode } from "@/lib/billing/mode";
 import { CREDIT_PACKS } from "@/lib/credits/plans";
@@ -58,6 +59,7 @@ export default async function AdminPage() {
     { data: badEvents },
     { data: overdue },
     { data: waitlist, count: waitlistCount },
+    interest,
   ] = await Promise.all([
     db.from("app_settings").select("*").eq("id", true).single(),
     db.from("beta_invites").select("*").order("created_at", { ascending: false }).limit(50),
@@ -105,6 +107,7 @@ export default async function AdminPage() {
       .select("id, email, market, business_name, created_at, invited_at", { count: "exact" })
       .order("created_at", { ascending: false })
       .limit(25),
+    loadUpgradeInterest(db),
   ]);
   const env = parseEnv();
   const packPricesNgn = (settings?.credit_pack_prices_ngn ?? {}) as Record<string, number>;
@@ -346,6 +349,7 @@ export default async function AdminPage() {
                 <th className="py-2 pr-4 font-normal">Used</th>
                 <th className="py-2 pr-4 font-normal">Country</th>
                 <th className="py-2 pr-4 font-normal">Expires</th>
+                <th className="py-2 pr-4 font-normal">Free plan</th>
                 <th className="py-2 font-normal">Note</th>
               </tr>
             </thead>
@@ -358,6 +362,15 @@ export default async function AdminPage() {
                   </td>
                   <td className="py-2 pr-4">{i.market ?? "Any"}</td>
                   <td className="py-2 pr-4">{fmt(i.expires_at)}</td>
+                  <td className="py-2 pr-4">
+                    {i.grants_plan ? (
+                      <span className="capitalize">
+                        {i.grants_plan} until {fmt(i.grant_until)}
+                      </span>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
+                  </td>
                   <td className="py-2 text-muted">{i.note}</td>
                 </tr>
               ))}
@@ -381,6 +394,35 @@ export default async function AdminPage() {
             <CreditPackPricesForm
               packs={CREDIT_PACKS.map((p) => ({ ...p, price: packPricesNgn[p.id] ?? null }))}
             />
+          </div>
+          <div>
+            <p className="mb-1 text-sm font-medium">Upgrade interest (90 days)</p>
+            <p className="mb-2 text-xs text-muted">
+              Businesses that pressed &ldquo;Choose a plan&rdquo;, even while payments are off or
+              they&apos;re on a free beta plan. Willingness to pay, before anyone is charged.
+            </p>
+            <table className="text-sm">
+              <thead className="text-left text-muted">
+                <tr>
+                  <th className="py-1 pr-6 font-normal">Plan</th>
+                  <th className="py-1 pr-6 font-normal">UK</th>
+                  <th className="py-1 font-normal">Nigeria</th>
+                </tr>
+              </thead>
+              <tbody>
+                {interest.byPlan.map((r) => (
+                  <tr key={r.plan}>
+                    <td className="py-1 pr-6 capitalize">{r.plan}</td>
+                    <td className="py-1 pr-6 font-mono">{r.UK}</td>
+                    <td className="py-1 font-mono">{r.NG}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-1 text-xs text-muted">
+              {interest.businesses} {interest.businesses === 1 ? "business" : "businesses"},{" "}
+              {interest.clicks} {interest.clicks === 1 ? "click" : "clicks"} in total.
+            </p>
           </div>
           {flagged?.length ? (
             <div>

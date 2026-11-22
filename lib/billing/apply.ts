@@ -99,7 +99,13 @@ type SubRow = {
   provider_customer_id: string | null;
   last_payment_failed_at: string | null;
 };
-type OrgRow = { id: string; name: string; plan: PlanId; market: "UK" | "NG" };
+type OrgRow = {
+  id: string;
+  name: string;
+  plan: PlanId;
+  market: "UK" | "NG";
+  beta_plan_until: string | null;
+};
 type Ctx = { db: ServiceSupabase; env: Env; provider: ProviderName; eventId: string };
 
 const SUB_COLUMNS =
@@ -116,7 +122,7 @@ function must(res: { error: { message: string } | null }, what: string) {
 async function getOrg(db: ServiceSupabase, orgId: string): Promise<OrgRow> {
   const { data } = await db
     .from("organizations")
-    .select("id, name, plan, market")
+    .select("id, name, plan, market, beta_plan_until")
     .eq("id", orgId)
     .single();
   if (!data) throw new BillingError(`Organisation ${orgId} not found`);
@@ -495,7 +501,17 @@ async function activate(
     (live ?? 0) > 1
       ? "Second active subscription for this business: check for a double payment"
       : undefined;
-  const wasFree = org.plan === "free";
+  // A free beta plan counts as not paying yet: this is their first paid plan.
+  const wasFree = org.plan === "free" || !!org.beta_plan_until;
+  // A real payment locks the market (spec §5) and replaces any free beta plan, even when
+  // the plan itself doesn't change (beta Growth → paid Growth).
+  must(
+    await db
+      .from("organizations")
+      .update({ beta_plan_until: null, market_locked: true })
+      .eq("id", org.id),
+    "record first payment",
+  );
   if (org.plan !== plan || checkout.status !== "paid")
     await changePlan(db, org, plan, ev.periodEnd);
   if (wasFree)

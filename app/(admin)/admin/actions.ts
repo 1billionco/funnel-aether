@@ -64,6 +64,13 @@ const inviteSchema = z.object({
   market: z.enum(["UK", "NG", "ANY"]),
   expiresInDays: z.coerce.number().int().min(0).max(365),
   note: z.string().trim().max(200).optional(),
+  // Free beta access (D-074): a paid plan at no charge until a date.
+  grantsPlan: z.enum(["none", "growth", "advanced"]).default("none"),
+  grantUntil: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
 });
 
 export async function createInvite(_prev: AdminState, formData: FormData): Promise<AdminState> {
@@ -72,6 +79,13 @@ export async function createInvite(_prev: AdminState, formData: FormData): Promi
   if (!parsed.success)
     return { message: "Codes use letters, numbers and dashes (4–40 characters)." };
   const code = parsed.data.code ?? `BETA-${randomBytes(4).toString("hex").toUpperCase()}`;
+  const grant = parsed.data.grantsPlan === "none" ? null : parsed.data.grantsPlan;
+  // The free plan runs to the end of the chosen day (UK time is close enough for a beta).
+  const grantUntil = parsed.data.grantUntil
+    ? new Date(`${parsed.data.grantUntil}T23:59:59Z`)
+    : null;
+  if (grant && (!grantUntil || grantUntil.getTime() <= Date.now()))
+    return { message: "Choose a future end date for the free plan." };
   const { error } = await db.from("beta_invites").insert({
     code,
     max_uses: parsed.data.maxUses,
@@ -81,12 +95,14 @@ export async function createInvite(_prev: AdminState, formData: FormData): Promi
       : null,
     note: parsed.data.note || null,
     created_by: user.id,
+    grants_plan: grant,
+    grant_until: grant ? grantUntil!.toISOString() : null,
   });
   if (error)
     return { message: error.code === "23505" ? "That code already exists." : error.message };
   await db
     .from("admin_audit")
-    .insert({ actor: user.id, action: "invite_created", payload: { code } });
+    .insert({ actor: user.id, action: "invite_created", payload: { code, grants_plan: grant } });
   revalidatePath("/admin");
   return { ok: true, message: `Created ${code}.` };
 }

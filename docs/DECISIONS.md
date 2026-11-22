@@ -323,3 +323,23 @@ The privacy notice and terms are written from how the product actually works (`d
 - **Deletion:** the owner types the business name. `request_org_deletion` re-checks owner, name and "no live paid plan" in SQL, so nobody keeps paying for a deleted business. The business is hidden at once and erased after 30 days (`purge_after`) by a daily background job: stored files first, then the org row, which cascades to all tenant data.
 - **Restore:** possible from `/admin` until the purge date.
 - User accounts aren't deleted with a business; see the RUNBOOK.
+
+## D-074 · Free beta access through invite codes (December validation)
+
+An invite code can now give a paid plan free until a date (`beta_invites.grants_plan` and `grant_until`, set in `/admin`).
+
+- **At sign-up:** onboarding applies it (`grant_beta_plan`), giving that plan's full monthly credits. The country is not locked, since that happens only on a real first payment (spec §5).
+- **On the end date:** a daily job (`end_beta_plan`, run in billing housekeeping) moves the business to Free, keeps everything it made, and emails the owner. A tester who has started paying keeps their plan; their first payment clears the beta marker and locks the country.
+- **Cost:** credits, the router and the global AI budget still apply, so a free tester costs at most their plan's monthly credits.
+
+## D-075 · Measuring willingness to pay before charging
+
+Plan buttons stay visible whether payments are off, in test mode, or the business is on a free beta plan ("Keep Growth after the beta"). Each press records `upgrade_clicked` with the plan. When payments aren't open, the owner sees "Thanks, we've noted your interest". `/admin` → Billing → Upgrade interest shows distinct businesses per plan and country over 90 days, leaving out demo businesses. This gives the go/no-go on pricing real behaviour rather than survey answers, and nobody is charged.
+
+## D-076 · Google sign-in button only when Google is switched on
+
+The button used to send everyone to Supabase's authorize URL. With the Google provider off in the Supabase project, that returns raw JSON: `{"code":400,"error_code":"validation_failed","msg":"Unsupported provider: provider is not enabled"}` (confirmed against the local stack). The sign-in and sign-up pages now ask Supabase's public `/auth/v1/settings` whether Google is on, cached for 5 minutes, and show the button only then. The server action checks again, and a cancelled Google consent now says so instead of "link expired". Turning Google on later (GO_LIVE) brings the button back with no code change.
+
+## D-077 · Next.js 16.4.6
+
+16.4.2 is affected by seven moderate advisories, all fixed in 16.4.5 (GHSA-mfr8-8qww-v76h, -vc7v-qv4w-wrv8, -7qx7-33qx-rqx2, -f3mh-rxg3-f5g2, -pc58-hwjq-p385, -rhh4-g77r-r9qj, -vvgp-ww4w-46vf). `next build` warned, and on one run stopped with a fatal error, so deploys were at risk. We upgraded `next` and `eslint-config-next` to 16.4.6.

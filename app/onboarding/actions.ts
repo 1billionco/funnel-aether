@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { friendlyError } from "@/lib/auth/errors";
 import { INVITE_COOKIE } from "@/lib/auth/invite-cookie";
 import { requireUser } from "@/lib/auth/session";
+import { applyInviteGrant } from "@/lib/billing/beta";
 import { ensureCreditGrant } from "@/lib/credits/ledger";
 import { createSupabaseServiceClient } from "@/lib/db/service";
 import { setLiteDefaultIfUnset } from "@/lib/lite-mode.server";
@@ -68,8 +69,9 @@ export async function createOrganization(
   });
   if (brandError) console.error("[onboarding] brand insert failed", brandError.message);
 
-  // First month's credit allowance (spec §5).
+  // First month's credit allowance (spec §5), then any free beta plan the invite code gives.
   await ensureCreditGrant(svc, org);
+  await applyInviteGrant(svc, org, user.id);
 
   await db
     .from("profiles")

@@ -1,4 +1,4 @@
-import { endExpiredGracePeriods } from "../../lib/billing/housekeeping";
+import { endExpiredBetaPlans, endExpiredGracePeriods } from "../../lib/billing/housekeeping";
 import { createSupabaseServiceClient } from "../../lib/db/service";
 import { BACKGROUND_SECRET_HEADER, verifySharedSecret } from "../../lib/jobs/secret";
 import { functionEnv } from "../shared/env";
@@ -13,5 +13,6 @@ export default async function billingHousekeepingBackground(req: Request) {
   const db = createSupabaseServiceClient(env);
   if (!db) return;
   const ended = await endExpiredGracePeriods(db, new Date(), 200, env);
-  console.log(`billing-housekeeping-background: ended ${ended} plans`);
+  const betas = await endExpiredBetaPlans(db, new Date(), 200, env);
+  console.log(`billing-housekeeping-background: ended ${ended} unpaid plans, ${betas} beta plans`);
 }

@@ -168,6 +168,8 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           expires_at: string | null;
+          grant_until: string | null;
+          grants_plan: Database["public"]["Enums"]["plan_id"] | null;
           market: Database["public"]["Enums"]["market"] | null;
           max_uses: number;
           note: string | null;
@@ -179,6 +181,8 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           expires_at?: string | null;
+          grant_until?: string | null;
+          grants_plan?: Database["public"]["Enums"]["plan_id"] | null;
           market?: Database["public"]["Enums"]["market"] | null;
           max_uses?: number;
           note?: string | null;
@@ -189,6 +193,8 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           expires_at?: string | null;
+          grant_until?: string | null;
+          grants_plan?: Database["public"]["Enums"]["plan_id"] | null;
           market?: Database["public"]["Enums"]["market"] | null;
           max_uses?: number;
           note?: string | null;
@@ -1485,6 +1491,7 @@ export type Database = {
       };
       organizations: {
         Row: {
+          beta_plan_until: string | null;
           billing_flag: string | null;
           business_address: string | null;
           created_at: string;
@@ -1516,6 +1523,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          beta_plan_until?: string | null;
           billing_flag?: string | null;
           business_address?: string | null;
           created_at?: string;
@@ -1546,6 +1554,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          beta_plan_until?: string | null;
           billing_flag?: string | null;
           business_address?: string | null;
           created_at?: string;
@@ -2008,6 +2017,7 @@ export type Database = {
           p_user: string;
         };
         Returns: {
+          beta_plan_until: string | null;
           billing_flag: string | null;
           business_address: string | null;
           created_at: string;
@@ -2044,10 +2054,20 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      end_beta_plan: { Args: { p_free_allowance: number; p_org: string }; Returns: boolean };
       ensure_credit_grant: { Args: { p_allowance: number; p_org: string }; Returns: number };
       get_signup_mode: {
         Args: Record<PropertyKey, never>;
         Returns: Database["public"]["Enums"]["signup_mode"];
+      };
+      grant_beta_plan: {
+        Args: {
+          p_allowance: number;
+          p_org: string;
+          p_plan: Database["public"]["Enums"]["plan_id"];
+          p_until: string;
+        };
+        Returns: number;
       };
       import_leads: {
         Args: {
@@ -2097,6 +2117,7 @@ export type Database = {
       set_org_market: {
         Args: { p_market: Database["public"]["Enums"]["market"]; p_org: string };
         Returns: {
+          beta_plan_until: string | null;
           billing_flag: string | null;
           business_address: string | null;
           created_at: string;

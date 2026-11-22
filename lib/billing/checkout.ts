@@ -13,8 +13,10 @@ import type { PaidPlan } from "./types";
 type Org = { id: string; slug: string; market: "UK" | "NG"; currency: "GBP" | "NGN" };
 type Result = { ok: true; url: string } | { ok: false; message: string };
 
-const OFF = "Payments aren't switched on yet. You'll be able to upgrade here soon.";
-const TESTING = "Payments are being tested at the moment. Upgrades open soon.";
+// Shown after the click is recorded as interest (upgrade_clicked, D-075).
+const OFF =
+  "Thanks, we've noted your interest. Payments aren't open yet; we'll let you know when they are.";
+const TESTING = OFF;
 
 /** Statuses that mean the org already pays (change or cancel it in Manage billing instead). */
 export const LIVE_SUB_STATUSES = ["active", "past_due", "non_renewing"] as const;
