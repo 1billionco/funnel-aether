@@ -17,6 +17,8 @@ const MESSAGES: Record<string, string> = {
   link_other_browser:
     "Your email is confirmed. That link opened in a different browser from the one you signed up in, so sign in here to continue.",
   link_expired: "That link has expired or was already used. Request a new one.",
+  google_unavailable: "Google sign-in isn't available yet. Please use your email instead.",
+  google_cancelled: "Google sign-in was cancelled. Try again, or use your email instead.",
   // Supabase Auth limits how many emails it sends per hour (low on its built-in mailer).
   over_email_send_rate_limit:
     "We've sent a lot of sign-in emails in the last hour, so we can't send yours just now. Please try again in an hour.",

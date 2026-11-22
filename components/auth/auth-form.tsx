@@ -33,11 +33,14 @@ export function AuthForm({
   next,
   inviteRequired,
   initialError,
+  google = false,
 }: {
   mode: Mode;
   next?: string;
   inviteRequired: boolean;
   initialError?: string;
+  /** Shown only when Google sign-in is switched on in Supabase. */
+  google?: boolean;
 }) {
   const [method, setMethod] = React.useState<Method>("link");
   const action =
@@ -68,34 +71,38 @@ export function AuthForm({
 
   return (
     <div className="flex flex-col gap-5">
-      <form action={signInWithGoogle}>
-        <input type="hidden" name="mode" value={mode} />
-        <input type="hidden" name="next" value={next ?? ""} />
-        <input type="hidden" name="inviteCode" value={invite} />
-        <Button type="submit" variant="outline" className="w-full">
-          <svg viewBox="0 0 24 24" aria-hidden className="size-4">
-            <path
-              fill="#4285F4"
-              d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h6a5.1 5.1 0 0 1-2.2 3.4v2.8h3.6c2.1-2 3.2-4.8 3.2-8.2z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.9A11 11 0 0 0 12 23z"
-            />
-            <path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 10z" />
-            <path
-              fill="#EA4335"
-              d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4z"
-            />
-          </svg>
-          Continue with Google
-        </Button>
-      </form>
+      {google ? (
+        <>
+          <form action={signInWithGoogle}>
+            <input type="hidden" name="mode" value={mode} />
+            <input type="hidden" name="next" value={next ?? ""} />
+            <input type="hidden" name="inviteCode" value={invite} />
+            <Button type="submit" variant="outline" className="w-full">
+              <svg viewBox="0 0 24 24" aria-hidden className="size-4">
+                <path
+                  fill="#4285F4"
+                  d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h6a5.1 5.1 0 0 1-2.2 3.4v2.8h3.6c2.1-2 3.2-4.8 3.2-8.2z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.9A11 11 0 0 0 12 23z"
+                />
+                <path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 10z" />
+                <path
+                  fill="#EA4335"
+                  d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4z"
+                />
+              </svg>
+              Continue with Google
+            </Button>
+          </form>
 
-      <div className="flex items-center gap-3 text-xs text-muted">
-        <span className="h-px flex-1 bg-line" /> or with your email{" "}
-        <span className="h-px flex-1 bg-line" />
-      </div>
+          <div className="flex items-center gap-3 text-xs text-muted">
+            <span className="h-px flex-1 bg-line" /> or with your email{" "}
+            <span className="h-px flex-1 bg-line" />
+          </div>
+        </>
+      ) : null}
 
       <div
         role="tablist"

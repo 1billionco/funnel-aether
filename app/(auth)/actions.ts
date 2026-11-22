@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { friendlyError } from "@/lib/auth/errors";
+import { googleSignInEnabled } from "@/lib/auth/providers";
 import { INVITE_COOKIE, INVITE_COOKIE_OPTIONS } from "@/lib/auth/invite-cookie";
 import { requestOrigin } from "@/lib/auth/origin";
 import { afterSignIn } from "@/lib/auth/post-sign-in";
@@ -163,6 +164,9 @@ export async function signInWithGoogle(formData: FormData) {
   const db = await createSupabaseServerClient();
   if (!db) redirect("/sign-in?error=not_configured");
   const isSignUp = formData.get("mode") === "sign-up";
+  // Never send people to Supabase's raw "provider is not enabled" error page.
+  if (!(await googleSignInEnabled()))
+    redirect(`/${isSignUp ? "sign-up" : "sign-in"}?error=google_unavailable`);
   if (isSignUp) {
     const code =
       String(formData.get("inviteCode") ?? "")
