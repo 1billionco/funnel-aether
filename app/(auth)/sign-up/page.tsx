@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 
 import { AuthForm } from "@/components/auth/auth-form";
 import { NotConfigured } from "@/components/app/not-configured";
+import { friendlyError } from "@/lib/auth/errors";
+import { googleSignInEnabled } from "@/lib/auth/providers";
 import { getUser } from "@/lib/auth/session";
 import { getSignupMode } from "@/lib/auth/signup-mode";
 
@@ -33,7 +35,9 @@ export default async function SignUpPage({ searchParams }: PageProps<"/sign-up">
     );
   }
 
-  const error = typeof params.error === "string" ? params.error : undefined;
+  const raw = typeof params.error === "string" ? params.error : undefined;
+  // Short codes (e.g. google_unavailable) become plain English; messages pass through.
+  const error = raw && /^[a-z_]+$/.test(raw) ? friendlyError(raw) : raw;
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -43,7 +47,12 @@ export default async function SignUpPage({ searchParams }: PageProps<"/sign-up">
           before it goes out.
         </p>
       </div>
-      <AuthForm mode="sign-up" inviteRequired={mode === "invite"} initialError={error} />
+      <AuthForm
+        mode="sign-up"
+        inviteRequired={mode === "invite"}
+        initialError={error}
+        google={await googleSignInEnabled()}
+      />
       <p className="text-sm text-muted">
         Already have an account?{" "}
         <Link

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth/auth-form";
 import { NotConfigured } from "@/components/app/not-configured";
 import { friendlyError } from "@/lib/auth/errors";
+import { googleSignInEnabled } from "@/lib/auth/providers";
 import { safeNextPath } from "@/lib/auth/safe-next";
 import { getUser } from "@/lib/auth/session";
 import { services } from "@/lib/env";
@@ -28,6 +29,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
         mode="sign-in"
         next={next}
         inviteRequired={false}
+        google={await googleSignInEnabled()}
         initialError={errorParam ? friendlyError(errorParam) : undefined}
       />
       <p className="text-sm text-muted">

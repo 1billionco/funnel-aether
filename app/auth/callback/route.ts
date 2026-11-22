@@ -39,6 +39,12 @@ export async function GET(request: NextRequest) {
   } else if (tokenHash && type) {
     const { error } = await db.auth.verifyOtp({ token_hash: tokenHash, type });
     if (error) return fail("link_expired", `verify: ${error.message}`);
+  } else if (
+    url.searchParams.get("error") === "access_denied" &&
+    !url.searchParams.get("error_code")?.startsWith("otp")
+  ) {
+    // The visitor pressed Cancel on Google's consent screen.
+    return fail("google_cancelled", url.searchParams.get("error_description") ?? "");
   } else {
     // Supabase reports link errors as error_code (e.g. otp_expired) plus a description.
     return fail(
