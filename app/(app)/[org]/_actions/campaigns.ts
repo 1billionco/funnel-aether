@@ -1,6 +1,5 @@
 "use server";
 
-import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -14,7 +13,8 @@ import { activationBlockers, audienceSchema, canEmail, readAudience } from "@/li
 import { createSupabaseServiceClient } from "@/lib/db/service";
 import { withOrg } from "@/lib/db/with-org";
 import { dispatchDueSends } from "@/lib/email/dispatch";
-import { siteOrigin } from "@/lib/site-url";
+import { deliveryMode, deliveryUnavailable } from "@/lib/email/readiness";
+import { parseEnv } from "@/lib/env";
 
 export interface CampaignActionState {
   ok?: boolean;
@@ -244,11 +244,15 @@ export async function removeStep(
 export async function activateCampaign(slug: string, id: string): Promise<CampaignActionState> {
   try {
     const { scoped, svc, org, user } = await editor(slug);
+    const env = parseEnv();
+    const mode = deliveryMode(env);
+    if (mode === "off") return { ok: false, message: deliveryUnavailable };
     const campaign = await editableCampaign(scoped, id);
     const { data: full } = await scoped
       .select("campaigns", "audience_filter")
       .eq("id", id)
       .single();
+    if (!full) return { ok: false, message: "We couldn’t load the campaign audience. Try again." };
     const audience = readAudience((full as { audience_filter: unknown }).audience_filter);
     const [{ data: steps }, { count: otherActive }, { data: settings }, eligibleRes] =
       await Promise.all([
@@ -271,12 +275,24 @@ export async function activateCampaign(slug: string, id: string): Promise<Campai
             .from("leads")
             .select(
               "id, email, email_marketing_consent, unsubscribed_at, email_bounced_at, complained_at",
+              { count: "exact" },
             ),
           org.id,
           audience,
           true,
         ).limit(10_000),
       ]);
+    if (!settings || eligibleRes.error || otherActive === null || !steps)
+      return {
+        ok: false,
+        message: "We couldn’t check your audience and sending limits. Try again.",
+      };
+    if (eligibleRes.count !== eligibleRes.data?.length)
+      return {
+        ok: false,
+        message:
+          "We couldn’t load the entire audience. Narrow the audience before starting this campaign.",
+      };
     const stepList = (steps ?? []) as unknown as {
       id: string;
       delay_hours: number;
@@ -321,14 +337,23 @@ export async function activateCampaign(slug: string, id: string): Promise<Campai
       );
       if (error) throw new Error("We couldn't add your audience. Please try again.");
     }
-    await scoped
+    const { data: activated, error: activationError } = await scoped
       .update("campaigns", {
         status: "active",
         activated_at: new Date().toISOString(),
         activated_by: user.id,
         paused_reason: null,
       })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("status", campaign.status)
+      .is("deleted_at", null)
+      .select("id")
+      .maybeSingle();
+    if (activationError || !activated)
+      return {
+        ok: false,
+        message: "Campaign status changed or could not be saved. Refresh and try again.",
+      };
     // Audit: the human decision that lets these approved emails go out.
     await scoped.insert(
       "approval_events",
@@ -354,12 +379,22 @@ export async function activateCampaign(slug: string, id: string): Promise<Campai
       svc,
     );
     // Send anything due straight away rather than waiting for the next scheduled run.
-    const origin = siteOrigin(await headers());
-    after(() => dispatchDueSends(svc, { origin, limit: 50 }).catch(() => undefined));
+    const origin = env.NEXT_PUBLIC_SITE_URL;
+    if (mode === "live" && origin)
+      after(async () => {
+        try {
+          await dispatchDueSends(svc, { origin, limit: 50, senderEnv: env });
+        } catch {
+          console.error("Immediate campaign dispatch failed. Scheduled worker will retry.");
+        }
+      });
     revalidatePath(`/${slug}`, "layout");
     return {
       ok: true,
-      message: `Live. ${rows.length} ${rows.length === 1 ? "person" : "people"} will get these emails.`,
+      message:
+        mode === "test"
+          ? "Test campaign started. No real emails will be sent."
+          : "Campaign activated. Eligible recipients are scheduled for delivery.",
     };
   } catch (e) {
     return fail(e);
@@ -370,12 +405,19 @@ export async function pauseCampaign(slug: string, id: string): Promise<CampaignA
   try {
     if (!uuid.safeParse(id).success) return { ok: false, message: "Campaign not found." };
     const { scoped } = await editor(slug);
-    await scoped
+    const { data: paused, error } = await scoped
       .update("campaigns", { status: "paused", paused_reason: "Paused by you" })
       .eq("id", id)
-      .eq("status", "active");
+      .eq("status", "active")
+      .select("id")
+      .maybeSingle();
+    if (error || !paused)
+      return {
+        ok: false,
+        message: "We couldn’t confirm the pause. Refresh and check the campaign status.",
+      };
     revalidatePath(`/${slug}`, "layout");
-    return { ok: true, message: "Paused. Nothing more will send until you resume." };
+    return { ok: true, message: "Paused. Emails already handed to the provider may still arrive." };
   } catch (e) {
     return fail(e);
   }
@@ -403,6 +445,8 @@ export async function enrollLead(
     if (!uuid.safeParse(campaignId).success || !uuid.safeParse(leadId).success)
       return { ok: false, message: "Pick a campaign." };
     const { scoped } = await editor(slug);
+    const mode = deliveryMode();
+    if (mode === "off") return { ok: false, message: deliveryUnavailable };
     const [{ data: campaign }, { data: lead }, { data: first }] = await Promise.all([
       scoped
         .select("campaigns", "status")
@@ -444,7 +488,13 @@ export async function enrollLead(
           error.code === "23505" ? "They're already in that campaign." : "We couldn't add them.",
       };
     revalidatePath(`/${slug}/leads/${leadId}`);
-    return { ok: true, message: "Added. They'll get the first email shortly." };
+    return {
+      ok: true,
+      message:
+        mode === "test"
+          ? "Added to the test campaign. No real emails will be sent."
+          : "Added to the campaign schedule.",
+    };
   } catch (e) {
     return fail(e);
   }

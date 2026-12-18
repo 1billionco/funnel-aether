@@ -18,10 +18,19 @@ begin
   assert public.send_allowed(s.id,s.lease_until,'qa@example.test');
   assert not public.send_allowed(s.id,s.lease_until,'other@example.test');
   assert not exists(select 1 from public.claim_due_sends(1));
+  update public.app_settings set email_sending_paused=true where id;
+  assert public.send_allowed(s.id,s.lease_until,'qa@example.test') is null;
+  update public.app_settings set email_sending_paused=false where id;
+  update public.organizations set email_paused_at=now() where id=org;
+  assert public.send_allowed(s.id,s.lease_until,'qa@example.test') is null;
   update public.sends set lease_until=now()-interval '1 minute' where id=s.id;
+  assert not exists(select 1 from public.claim_due_sends(1));
+  update public.organizations set email_paused_at=null where id=org;
   select * into strict recovered from public.claim_due_sends(1);
   assert s.id=recovered.id;
-  update public.leads set unsubscribed_at=now() where id=lead;
+  assert (public.unsubscribe_lead((select unsubscribe_token from public.leads where id=lead))->>'changed')::boolean;
+  assert not (public.unsubscribe_lead((select unsubscribe_token from public.leads where id=lead))->>'changed')::boolean;
+  assert (select count(*) from public.lead_events where lead_id=lead and type='unsubscribed')=1;
   assert not public.send_allowed(s.id,recovered.lease_until,'qa@example.test');
   update public.sends set status='sent',provider_message_id='test-id' where id=s.id;
   perform public.apply_delivery_event('evt','test-id','email.complained',false,'');
@@ -30,6 +39,8 @@ begin
   assert (select count(*) from public.lead_events where lead_id=lead and type='complained')=1;
   assert (select status from public.sends where id=s.id)='complained';
   assert not has_function_privilege('authenticated','public.send_allowed(uuid,timestamptz,text)','execute');
+  assert not has_function_privilege('authenticated','public.apply_delivery_event(text,text,text,boolean,text)','execute');
+  assert not has_function_privilege('authenticated','public.claim_delivery_batch(integer,jsonb)','execute');
   assert not has_function_privilege('anon','public.claim_due_sends(integer,jsonb)','execute');
 end $$;
 insert into auth.users(id,email) values

@@ -167,8 +167,17 @@ describe("campaign dispatch", () => {
     expect(await unsubscribeByToken(db, l!.unsubscribe_token)).toMatchObject({
       orgName: t.org.name,
     });
-    // Idempotent.
-    expect(await unsubscribeByToken(db, l!.unsubscribe_token)).not.toBeNull();
+    // A replay must not inflate first-party campaign analytics.
+    await Promise.all([
+      unsubscribeByToken(db, l!.unsubscribe_token),
+      unsubscribeByToken(db, l!.unsubscribe_token),
+    ]);
+    const { count: unsubscribes } = await db
+      .from("events")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", t.org.id)
+      .eq("name", "email_unsubscribed");
+    expect(unsubscribes).toBe(1);
     await makeDue(cid);
     await dispatchDueSends(db, { origin, provider });
     const { count } = await db

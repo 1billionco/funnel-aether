@@ -37,8 +37,12 @@ begin
     where status='queued' and lease_until <= now() and created_at <= now()-interval '23 hours';
   for v_send in
     update public.sends set lease_until = now()+interval '20 minutes'
-    where id in (select id from public.sends where status='queued' and lease_until <= now()
-                 order by lease_until limit p_limit for update skip locked)
+    where id in (select q.id from public.sends q
+                 join public.campaigns c on c.id=q.campaign_id and c.org_id=q.org_id
+                 join public.organizations o on o.id=q.org_id
+                 where q.status='queued' and q.lease_until <= now()
+                   and c.status <> 'paused' and o.email_paused_at is null
+                 order by q.lease_until limit p_limit for update of q skip locked)
     returning *
   loop
     return next v_send;
@@ -59,7 +63,7 @@ begin
   for e in
     select ce.*, o.plan, o.market, c.status as campaign_status, o.email_paused_at, o.deleted_at as org_deleted
       from public.campaign_enrollments ce
-      join public.campaigns c on c.id = ce.campaign_id
+      join public.campaigns c on c.id = ce.campaign_id and c.org_id = ce.org_id
       join public.organizations o on o.id = ce.org_id
      where ce.status = 'active' and ce.next_send_at <= now()
        and c.status = 'active' and c.deleted_at is null
@@ -71,13 +75,13 @@ begin
      for update of ce skip locked
   loop
     select * into v_step from public.campaign_steps
-     where campaign_id = e.campaign_id and position = e.next_position;
+     where campaign_id = e.campaign_id and org_id=e.org_id and position = e.next_position;
     if v_step.id is null then
       update public.campaign_enrollments set status = 'completed', next_send_at = null where id = e.id;
       continue;
     end if;
 
-    select * into v_lead from public.leads where id = e.lead_id;
+    select * into v_lead from public.leads where id = e.lead_id and org_id=e.org_id;
     if v_lead.id is null or not v_lead.email_marketing_consent or v_lead.unsubscribed_at is not null
        or v_lead.email_bounced_at is not null or v_lead.complained_at is not null
        or coalesce(v_lead.email, '') = '' then
@@ -108,7 +112,7 @@ begin
     returning * into v_send;
 
     select * into v_next from public.campaign_steps
-     where campaign_id = e.campaign_id and position = e.next_position + 1;
+     where campaign_id = e.campaign_id and org_id=e.org_id and position = e.next_position + 1;
     if v_next.id is null then
       update public.campaign_enrollments set status = 'completed', next_send_at = null,
              next_position = e.next_position + 1 where id = e.id;
@@ -141,12 +145,19 @@ grant execute on function public.claim_due_sends(integer, jsonb) to service_role
 -- Called just before each provider attempt, including retries.
 create function public.send_allowed(p_send uuid, p_lease timestamptz, p_email text)
 returns boolean language sql stable security invoker set search_path = '' as $$
-  select exists (
+  -- NULL means defer a temporary pause. False means suppress permanently.
+  select case when exists (
+    select 1 from public.sends s
+    join public.organizations o on o.id=s.org_id
+    join public.campaigns c on c.id=s.campaign_id and c.org_id=s.org_id
+    where s.id=p_send and (c.status='paused' or o.email_paused_at is not null
+      or not exists(select 1 from public.app_settings where id and not email_sending_paused))
+  ) then null::boolean else exists (
     select 1 from public.sends s
     join public.leads l on l.id=s.lead_id and l.org_id=s.org_id
     join public.organizations o on o.id=s.org_id
     join public.campaigns c on c.id=s.campaign_id and c.org_id=s.org_id
-    join public.campaign_steps cs on cs.id=s.campaign_step_id and cs.campaign_id=c.id
+    join public.campaign_steps cs on cs.id=s.campaign_step_id and cs.campaign_id=c.id and cs.org_id=s.org_id
     join public.drafts d on d.id=cs.draft_id and d.org_id=s.org_id
     where s.id=p_send and s.status='queued' and s.lease_until=p_lease and p_lease>now()
       and l.email=p_email and l.email_marketing_consent and l.unsubscribed_at is null
@@ -155,7 +166,7 @@ returns boolean language sql stable security invoker set search_path = '' as $$
       and c.deleted_at is null and c.status in ('active','completed')
       and d.status in ('approved','scheduled','sent')
       and exists(select 1 from public.app_settings where id and not email_sending_paused)
-  );
+  ) end;
 $$;
 revoke execute on function public.send_allowed(uuid,timestamptz,text) from public, anon, authenticated;
 grant execute on function public.send_allowed(uuid,timestamptz,text) to service_role;
@@ -174,6 +185,10 @@ declare
   rescore boolean := false;
   paused boolean := false;
 begin
+  -- A provider identifier must map to exactly one tenant.
+  if (select count(*) from public.sends where provider_message_id=p_message)>1 then
+    raise exception 'Ambiguous provider message ID';
+  end if;
   select * into s from public.sends where provider_message_id=p_message for update;
   if not found then return '{"handled":false}'::jsonb; end if;
   insert into private.email_receipts(event_id,send_id) values(p_event,s.id) on conflict do nothing;
@@ -228,3 +243,33 @@ returns setof public.sends language sql security invoker set search_path = '' as
 $$;
 revoke execute on function public.claim_delivery_batch(integer,jsonb) from public,anon,authenticated;
 grant execute on function public.claim_delivery_batch(integer,jsonb) to service_role;
+
+
+-- Serialize concurrent footer and mailbox requests and count the opt-out once.
+create or replace function public.unsubscribe_lead(p_token uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_lead public.leads;
+  v_org text;
+begin
+  select * into v_lead from public.leads where unsubscribe_token = p_token for update;
+  if v_lead.id is null then
+    return jsonb_build_object('ok', false);
+  end if;
+  select name into v_org from public.organizations where id = v_lead.org_id;
+  if v_lead.unsubscribed_at is null then
+    update public.leads set unsubscribed_at = now() where id = v_lead.id;
+    update public.campaign_enrollments set status = 'stopped', next_send_at = null,
+           stopped_reason = 'unsubscribed'
+     where lead_id = v_lead.id and org_id = v_lead.org_id and status = 'active';
+    insert into public.lead_events (org_id, lead_id, type) values (v_lead.org_id, v_lead.id, 'unsubscribed');
+  end if;
+  return jsonb_build_object('ok', true, 'changed', v_lead.unsubscribed_at is null, 'org_name', v_org, 'org_id', v_lead.org_id, 'lead_id', v_lead.id);
+end;
+$$;
+revoke execute on function public.unsubscribe_lead(uuid) from public, anon, authenticated;
+grant execute on function public.unsubscribe_lead(uuid) to service_role;

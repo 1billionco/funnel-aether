@@ -65,13 +65,13 @@ export class EmailSendError extends Error {
   ) {
     super(message);
   }
-  /** 4xx (except 429) won't succeed on retry. */
+  /** 4xx (except timeouts, conflicts and throttling) won't succeed on retry. */
   get permanent() {
-    return this.status >= 400 && this.status < 500 && this.status !== 429;
+    return this.status >= 400 && this.status < 500 && ![408, 409, 429].includes(this.status);
   }
 }
 
-/** Mock sender: nothing leaves the building. Kept in memory for tests and logged in dev. */
+/** Mock sender: nothing leaves the building. Kept in memory for tests only. */
 export const mockOutbox: OutboundEmail[] = [];
 
 export class MockEmailProvider implements EmailProvider {

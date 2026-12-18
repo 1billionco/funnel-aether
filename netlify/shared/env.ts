@@ -12,5 +12,8 @@ export function functionEnv() {
     "BACKGROUND_FN_SECRET",
     "JOB_RUNNER",
   ] as const;
-  return parseEnv(Object.fromEntries(keys.map((k) => [k, Netlify.env.get(k)])));
+  return parseEnv({
+    ...Object.fromEntries(keys.map((k) => [k, Netlify.env.get(k)])),
+    NEXT_PUBLIC_APP_ENV: Netlify.env.get("CONTEXT"),
+  });
 }

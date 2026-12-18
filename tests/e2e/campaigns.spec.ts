@@ -103,7 +103,7 @@ test("a 2-step campaign sends only after both emails are approved, only to peopl
   await page.goto(`/${t.org.slug}/campaigns`);
   await page.getByRole("link", { name: /Welcome new enquiries/ }).click();
   await page.getByRole("button", { name: "Start campaign" }).click();
-  await expect(page.getByText("Live. 1 person will get these emails.")).toBeVisible();
+  await expect(page.getByText("Test campaign started. No real emails will be sent.")).toBeVisible();
 
   // Run the dispatcher (the scheduled function's job) with the mock sender.
   const db = svc as unknown as ServiceSupabase;

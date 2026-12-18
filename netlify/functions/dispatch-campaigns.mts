@@ -4,6 +4,7 @@ import { createSupabaseServiceClient } from "../../lib/db/service";
 import { dispatchDueSends } from "../../lib/email/dispatch";
 import { getEmailProvider } from "../../lib/email/provider";
 import { BACKGROUND_SECRET_HEADER } from "../../lib/jobs/secret";
+import { deliveryMode } from "../../lib/email/readiness";
 import { functionEnv } from "../shared/env";
 
 /**
@@ -13,8 +14,10 @@ import { functionEnv } from "../shared/env";
  */
 export default async function dispatchCampaigns() {
   const env = functionEnv();
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM_DOMAIN || !env.RESEND_WEBHOOK_SECRET) {
-    console.warn("Scheduled campaign delivery disabled: incomplete Resend configuration");
+  if (deliveryMode(env, env.NEXT_PUBLIC_APP_ENV) !== "live") {
+    console.warn(
+      "Scheduled campaign delivery disabled: check environment and Resend configuration",
+    );
     return;
   }
   if (env.JOB_RUNNER === "netlify" && env.NEXT_PUBLIC_SITE_URL && env.BACKGROUND_FN_SECRET) {

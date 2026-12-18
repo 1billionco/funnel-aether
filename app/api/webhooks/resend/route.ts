@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { createSupabaseServiceClient } from "@/lib/db/service";
@@ -22,7 +23,19 @@ export async function POST(request: NextRequest) {
   if (!ok) return NextResponse.json({ error: "invalid signature" }, { status: 401 });
   let event: ResendEvent;
   try {
-    event = JSON.parse(raw) as ResendEvent;
+    event = z
+      .object({
+        type: z.string(),
+        data: z
+          .object({
+            email_id: z.string().optional(),
+            bounce: z
+              .object({ type: z.string().optional(), message: z.string().optional() })
+              .optional(),
+          })
+          .optional(),
+      })
+      .parse(JSON.parse(raw));
   } catch {
     return NextResponse.json({ error: "invalid body" }, { status: 400 });
   }
@@ -30,5 +43,13 @@ export async function POST(request: NextRequest) {
   if (!svc) return NextResponse.json({ error: "not configured" }, { status: 503 });
   // Idempotent: replays find the same send and only ever move it forward.
   const result = await applyEmailEvent(svc, event, eventId ?? undefined);
+  // A signed callback may race the worker recording provider_message_id.
+  if (
+    !result.handled &&
+    event.data?.email_id &&
+    ["email.delivered", "email.opened", "email.bounced", "email.complained"].includes(event.type)
+  ) {
+    return NextResponse.json({ error: "Delivery not recorded yet" }, { status: 503 });
+  }
   return NextResponse.json(result);
 }

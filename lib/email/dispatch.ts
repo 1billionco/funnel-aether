@@ -1,4 +1,5 @@
-import type { Env } from "../env";
+import { deliveryMode } from "./readiness";
+import { parseEnv, type Env } from "../env";
 import { track } from "../analytics/events";
 import { maybeFirstValue } from "../analytics/first-value";
 import { limit } from "../credits/plans";
@@ -40,6 +41,14 @@ export async function dispatchDueSends(
   const provider = opts.provider ?? getEmailProvider(opts.senderEnv);
   if (provider.isMock && !opts.provider)
     throw new Error("Mock dispatch requires an explicit test provider");
+  if (!provider.isMock) {
+    const env = opts.senderEnv ?? parseEnv();
+    if (
+      deliveryMode(env, env.NEXT_PUBLIC_APP_ENV ?? process.env.NEXT_PUBLIC_APP_ENV) !== "live" ||
+      env.NEXT_PUBLIC_SITE_URL !== opts.origin
+    )
+      throw new Error("Live delivery is unavailable for this origin");
+  }
   const { data: claimed, error } = await db.rpc("claim_delivery_batch", {
     p_limit: opts.limit ?? 200,
     p_org_monthly_caps: monthlyCaps() as Json,
@@ -64,6 +73,15 @@ export async function dispatchDueSends(
     if (!send.lease_until) throw new Error("Missing delivery lease. Check database migration.");
     let accepted = false;
     const scoped = withOrg(db, send.org_id);
+    if (!send.lead_id) {
+      await scoped
+        .update("sends", { status: "skipped", error: "Recipient removed" })
+        .eq("id", send.id)
+        .eq("status", "queued")
+        .eq("lease_until", send.lease_until)
+        .throwOnError();
+      continue;
+    }
     try {
       const [org, campaign, step, lead, replyTo] = await Promise.all([
         once(
@@ -158,6 +176,7 @@ export async function dispatchDueSends(
           p_email: leadRow.email,
         });
         if (checkError) throw checkError;
+        if (allowed === null) continue delivery;
         if (!allowed) {
           await scoped
             .update("sends", { status: "skipped", error: "No longer eligible" })
