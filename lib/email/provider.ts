@@ -80,8 +80,7 @@ export class MockEmailProvider implements EmailProvider {
   async send(email: OutboundEmail) {
     mockOutbox.push(email);
     if (mockOutbox.length > 500) mockOutbox.shift();
-    if (process.env.NODE_ENV !== "test")
-      console.info(`[email:mock] to=${email.to} subject="${email.subject}"`);
+
     return { id: `mock_${email.idempotencyKey}` };
   }
 }

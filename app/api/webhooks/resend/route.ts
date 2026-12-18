@@ -9,10 +9,11 @@ import { verifyStandardWebhook } from "@/lib/email/webhooks";
 export async function POST(request: NextRequest) {
   const raw = await request.text();
   const h = request.headers;
+  const eventId = h.get("svix-id") ?? h.get("webhook-id");
   const ok = verifyStandardWebhook(
     raw,
     {
-      id: h.get("svix-id") ?? h.get("webhook-id"),
+      id: eventId,
       timestamp: h.get("svix-timestamp") ?? h.get("webhook-timestamp"),
       signature: h.get("svix-signature") ?? h.get("webhook-signature"),
     },
@@ -28,6 +29,6 @@ export async function POST(request: NextRequest) {
   const svc = createSupabaseServiceClient();
   if (!svc) return NextResponse.json({ error: "not configured" }, { status: 503 });
   // Idempotent: replays find the same send and only ever move it forward.
-  const result = await applyEmailEvent(svc, event);
+  const result = await applyEmailEvent(svc, event, eventId ?? undefined);
   return NextResponse.json(result);
 }

@@ -1,6 +1,6 @@
 import { track } from "../analytics/events";
 import type { ServiceSupabase } from "../db/service";
-import { withOrg } from "../db/with-org";
+
 import { rescoreLead } from "../leads/capture";
 
 /** Bounce rate above this (over the last 30 days, with enough sends to judge) pauses an org. */
@@ -23,89 +23,35 @@ export interface ResendEvent {
  * or a bounce rate over 5%, pauses the business's sending (one bad tenant can
  * hurt deliverability for everyone) and shows in the founder admin.
  */
-export async function applyEmailEvent(db: ServiceSupabase, event: ResendEvent) {
+export async function applyEmailEvent(db: ServiceSupabase, event: ResendEvent, eventId?: string) {
   const messageId = event.data?.email_id;
-  if (!messageId) return { handled: false };
-  const { data: send } = await db
-    .from("sends")
-    .select("id, org_id, lead_id, status, opened_at, delivered_at")
-    .eq("provider_message_id", messageId)
-    .maybeSingle();
-  if (!send) return { handled: false };
-  const scoped = withOrg(db, send.org_id);
-  const now = new Date().toISOString();
-
-  switch (event.type) {
-    case "email.delivered":
-      if (!send.delivered_at)
-        await scoped.update("sends", { status: "delivered", delivered_at: now }).eq("id", send.id);
-      break;
-    case "email.opened":
-      // Indicative only (Apple Mail Privacy Protection opens everything).
-      if (!send.opened_at && send.lead_id) {
-        await scoped.update("sends", { opened_at: now }).eq("id", send.id);
-        await scoped.insert("lead_events", {
-          lead_id: send.lead_id,
-          type: "email_opened",
-          payload: { send_id: send.id },
-        });
-        await rescoreLead(db, send.org_id, send.lead_id);
-      }
-      break;
-    case "email.bounced": {
-      const permanent = (event.data?.bounce?.type ?? "").toLowerCase() === "permanent";
-      if (send.lead_id) {
-        await scoped.insert("lead_events", {
-          lead_id: send.lead_id,
-          type: "bounced",
-          payload: {
-            send_id: send.id,
-            permanent,
-            reason: event.data?.bounce?.message?.slice(0, 200) ?? null,
-          },
-        });
-      }
-      if (permanent) {
-        await scoped.update("sends", { status: "bounced" }).eq("id", send.id);
-        if (send.lead_id) {
-          await scoped.update("leads", { email_bounced_at: now }).eq("id", send.lead_id);
-          await stopEnrollments(db, send.org_id, send.lead_id, "bounced");
-        }
-        await checkBounceRate(db, send.org_id);
-      }
-      break;
-    }
-    case "email.complained":
-      await scoped.update("sends", { status: "complained" }).eq("id", send.id);
-      if (send.lead_id) {
-        await scoped
-          .update("leads", { complained_at: now, unsubscribed_at: now })
-          .eq("id", send.lead_id);
-        await scoped.insert("lead_events", {
-          lead_id: send.lead_id,
-          type: "complained",
-          payload: { send_id: send.id },
-        });
-        await stopEnrollments(db, send.org_id, send.lead_id, "complained");
-        await rescoreLead(db, send.org_id, send.lead_id);
-      }
-      await pauseOrgSending(db, send.org_id, "Someone marked one of your emails as spam.");
-      break;
-    default:
-      return { handled: false };
+  if (
+    !messageId ||
+    !["email.delivered", "email.opened", "email.bounced", "email.complained"].includes(event.type)
+  )
+    return { handled: false };
+  const permanent = event.data?.bounce?.type?.toLowerCase() === "permanent";
+  const { data, error } = await db.rpc("apply_delivery_event", {
+    p_message: messageId,
+    p_kind: event.type,
+    p_event: eventId ?? [messageId, event.type, permanent].join(":"),
+    p_permanent: permanent,
+    p_reason: event.data?.bounce?.message?.slice(0, 200) ?? "",
+  });
+  if (error) throw error;
+  const outcome = data as {
+    handled: boolean;
+    org?: string;
+    lead?: string;
+    rescore?: boolean;
+    paused?: boolean;
+  };
+  if (outcome.org) {
+    if (outcome.paused) await track({ name: "email_sending_paused", orgId: outcome.org }, db);
+    if (outcome.rescore && outcome.lead) await rescoreLead(db, outcome.org, outcome.lead);
+    if (event.type === "email.bounced" && permanent) await checkBounceRate(db, outcome.org);
   }
-  return { handled: true };
-}
-
-async function stopEnrollments(db: ServiceSupabase, orgId: string, leadId: string, reason: string) {
-  await withOrg(db, orgId)
-    .update("campaign_enrollments", {
-      status: "stopped",
-      next_send_at: null,
-      stopped_reason: reason,
-    })
-    .eq("lead_id", leadId)
-    .eq("status", "active");
+  return { handled: outcome.handled };
 }
 
 export function bounceRateTooHigh(sent: number, bounced: number) {

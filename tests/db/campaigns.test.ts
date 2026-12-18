@@ -115,6 +115,9 @@ describe("campaign dispatch", () => {
     expect(mine[0]!.to).toMatch(/^yes-/);
     expect(mine[0]!.text).toContain("Hi Test,");
     expect(mine[0]!.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    expect(mine[0]!.headers?.["List-Unsubscribe"]).toMatch(
+      /\/api\/public\/unsubscribe\/[a-f0-9-]+>$/,
+    );
     expect(mine[0]!.from).toContain(t.org.name);
 
     // The non-consented lead's enrolment was stopped, not left waiting.

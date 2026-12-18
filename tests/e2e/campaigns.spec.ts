@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import type { ServiceSupabase } from "../../lib/db/service";
 import { dispatchDueSends } from "../../lib/email/dispatch";
-import { MockEmailProvider } from "../../lib/email/provider";
+import { MockEmailProvider, mockOutbox } from "../../lib/email/provider";
 import {
   expectNoHorizontalOverflow,
   onboardedTenant,
@@ -157,7 +157,13 @@ test("a 2-step campaign sends only after both emails are approved, only to peopl
   expect(after?.unsubscribed_at).not.toBeNull();
 
   // Mail clients' one-click POST works too (idempotent).
-  const oneClick = await page.request.post(`/api/public/unsubscribe/${yes.unsubscribe_token}`);
+  const header = mockOutbox.find((m) => m.idempotencyKey === sends![0]!.id)?.headers?.[
+    "List-Unsubscribe"
+  ];
+  expect(header).toBe(`<${baseURL}/api/public/unsubscribe/${yes.unsubscribe_token}>`);
+  const oneClick = await page.request.post(header!.slice(1, -1), {
+    form: { "List-Unsubscribe": "One-Click" },
+  });
   expect(oneClick.status()).toBe(200);
 });
 

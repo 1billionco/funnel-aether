@@ -35,14 +35,15 @@ export async function dispatchJob(
       `${env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/.netlify/functions/run-job-background`,
       {
         method: "POST",
+        signal: AbortSignal.timeout(5000),
         headers: {
           "content-type": "application/json",
           [BACKGROUND_SECRET_HEADER]: env.BACKGROUND_FN_SECRET,
         },
         body: JSON.stringify({ jobId: job.id }),
       },
-    );
-    if (res.status !== 202 && !res.ok) {
+    ).catch(() => null);
+    if (res?.status !== 202) {
       after(() => runJob(db, job.id));
     }
   } else {

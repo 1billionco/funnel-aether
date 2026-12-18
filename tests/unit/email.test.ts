@@ -20,6 +20,7 @@ const base = {
   businessName: "Hartley & Co.",
   businessAddress: "1 High St, Canterbury",
   unsubscribeUrl: "https://app.test/u/tok",
+  oneClickUrl: "https://app.test/api/public/unsubscribe/tok",
   clickUrl: (i: number) => `https://app.test/r/send/${i}`,
 };
 
@@ -33,7 +34,7 @@ describe("campaign email rendering", () => {
     expect(r.html).toContain("Hartley &amp; Co. · 1 High St, Canterbury");
     expect(r.html).toContain('href="https://app.test/u/tok"');
     expect(r.text).toContain("Unsubscribe: https://app.test/u/tok");
-    expect(r.headers["List-Unsubscribe"]).toBe("<https://app.test/u/tok>");
+    expect(r.headers["List-Unsubscribe"]).toBe("<https://app.test/api/public/unsubscribe/tok>");
     expect(r.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
     expect(r.html).not.toContain("Drafted with AI");
   });

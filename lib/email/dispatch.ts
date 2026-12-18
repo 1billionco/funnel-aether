@@ -1,6 +1,7 @@
+import type { Env } from "../env";
 import { track } from "../analytics/events";
 import { maybeFirstValue } from "../analytics/first-value";
-import { limit, type Market, type PlanId } from "../credits/plans";
+import { limit } from "../credits/plans";
 import type { ServiceSupabase } from "../db/service";
 import type { Database, Json } from "../db/types";
 import { withOrg } from "../db/with-org";
@@ -16,17 +17,14 @@ export interface DispatchResult {
   isMock: boolean;
 }
 
-/** Per-org monthly send caps for orgs with active campaigns (plan config, §5). */
-async function orgMonthlyCaps(db: ServiceSupabase) {
-  const { data } = await db
-    .from("campaigns")
-    .select("org_id, organizations!inner(plan, market)")
-    .eq("status", "active");
-  const caps: Record<string, number> = {};
-  for (const row of data ?? []) {
-    const o = row.organizations as unknown as { plan: PlanId; market: Market };
-    const cap = limit(o, "monthly_email_sends");
-    if (Number.isFinite(cap)) caps[row.org_id] = cap;
+/** Resolve the current plan under the claim lock, without paginating tenant data. */
+function monthlyCaps() {
+  const caps: Record<string, number | boolean> = { strict: true };
+  for (const plan of ["free", "growth", "advanced"] as const) {
+    for (const market of ["UK", "NG"] as const) {
+      const cap = limit({ plan, market }, "monthly_email_sends");
+      caps[plan + ":" + market] = Number.isFinite(cap) ? cap : 2147483647;
+    }
   }
   return caps;
 }
@@ -37,12 +35,14 @@ async function orgMonthlyCaps(db: ServiceSupabase) {
  */
 export async function dispatchDueSends(
   db: ServiceSupabase,
-  opts: { origin: string; limit?: number; provider?: EmailProvider },
+  opts: { origin: string; limit?: number; provider?: EmailProvider; senderEnv?: Env },
 ): Promise<DispatchResult> {
-  const provider = opts.provider ?? getEmailProvider();
-  const { data: claimed, error } = await db.rpc("claim_due_sends", {
+  const provider = opts.provider ?? getEmailProvider(opts.senderEnv);
+  if (provider.isMock && !opts.provider)
+    throw new Error("Mock dispatch requires an explicit test provider");
+  const { data: claimed, error } = await db.rpc("claim_delivery_batch", {
     p_limit: opts.limit ?? 200,
-    p_org_monthly_caps: (await orgMonthlyCaps(db)) as Json,
+    p_org_monthly_caps: monthlyCaps() as Json,
   });
   if (error) throw new Error(`claim_due_sends: ${error.message}`);
   const sends = (claimed ?? []) as Send[];
@@ -60,7 +60,9 @@ export async function dispatchDueSends(
   const sentOrgs = new Set<string>();
   const base = opts.origin.replace(/\/$/, "");
 
-  for (const send of sends) {
+  delivery: for (const send of sends) {
+    if (!send.lease_until) throw new Error("Missing delivery lease. Check database migration.");
+    let accepted = false;
     const scoped = withOrg(db, send.org_id);
     try {
       const [org, campaign, step, lead, replyTo] = await Promise.all([
@@ -72,14 +74,20 @@ export async function dispatchDueSends(
                 .from("organizations")
                 .select("name, business_address")
                 .eq("id", send.org_id)
+                .throwOnError()
                 .single()
             ).data,
         ),
         once(
           `campaign:${send.campaign_id}`,
           async () =>
-            (await scoped.select("campaigns", "ai_footer").eq("id", send.campaign_id).single())
-              .data as {
+            (
+              await scoped
+                .select("campaigns", "ai_footer")
+                .eq("id", send.campaign_id)
+                .throwOnError()
+                .single()
+            ).data as {
               ai_footer: boolean;
             } | null,
         ),
@@ -87,6 +95,7 @@ export async function dispatchDueSends(
           const { data } = await scoped
             .select("campaign_steps", "draft_id, drafts!inner(title, body, metadata, status)")
             .eq("id", send.campaign_step_id)
+            .throwOnError()
             .single();
           return data as {
             drafts: {
@@ -97,7 +106,11 @@ export async function dispatchDueSends(
             };
           } | null;
         }),
-        scoped.select("leads", "name, email, unsubscribe_token").eq("id", send.lead_id).single(),
+        scoped
+          .select("leads", "name, email, unsubscribe_token")
+          .eq("id", send.lead_id)
+          .throwOnError()
+          .single(),
         once(`reply:${send.org_id}`, () => ownerEmail(db, send.org_id)),
       ]);
       const draft = step?.drafts;
@@ -109,13 +122,19 @@ export async function dispatchDueSends(
       // Belt and braces: only approved drafts ever go out (spec §6.5).
       if (
         !org ||
+        !campaign ||
         !draft ||
         !leadRow?.email ||
         !["approved", "scheduled", "sent"].includes(draft.status)
       ) {
         await scoped
           .update("sends", { status: "skipped", error: "not sendable" })
-          .eq("id", send.id);
+          .eq("id", send.id)
+          .eq("status", "queued")
+          .eq("lease_until", send.lease_until)
+          .select("id")
+          .throwOnError()
+          .single();
         continue;
       }
       const email = renderCampaignEmail({
@@ -126,16 +145,32 @@ export async function dispatchDueSends(
         businessName: org.name,
         businessAddress: org.business_address ?? "",
         unsubscribeUrl: `${base}/u/${leadRow.unsubscribe_token}`,
+        oneClickUrl: `${base}/api/public/unsubscribe/${leadRow.unsubscribe_token}`,
         clickUrl: (i) => `${base}/r/${send.id}/${i}`,
         aiFooter: campaign?.ai_footer ?? false,
       });
       let providerId: string | null = null;
       let lastError: unknown = null;
       for (let attempt = 0; attempt < 3 && !providerId; attempt++) {
+        const { data: allowed, error: checkError } = await db.rpc("send_allowed", {
+          p_send: send.id,
+          p_lease: send.lease_until,
+          p_email: leadRow.email,
+        });
+        if (checkError) throw checkError;
+        if (!allowed) {
+          await scoped
+            .update("sends", { status: "skipped", error: "No longer eligible" })
+            .eq("id", send.id)
+            .eq("lease_until", send.lease_until)
+            .eq("status", "queued")
+            .throwOnError();
+          continue delivery;
+        }
         try {
           providerId = (
             await provider.send({
-              from: fromAddress(org.name),
+              from: fromAddress(org.name, opts.senderEnv),
               to: leadRow.email,
               replyTo: replyTo ?? undefined,
               subject: email.subject,
@@ -156,6 +191,7 @@ export async function dispatchDueSends(
       }
       if (!providerId) throw lastError ?? new Error("send failed");
 
+      accepted = true;
       await scoped
         .update("sends", {
           status: "sent",
@@ -165,7 +201,14 @@ export async function dispatchDueSends(
           links: email.links,
           sent_at: new Date().toISOString(),
         })
-        .eq("id", send.id);
+        .eq("id", send.id)
+        .eq("status", "queued")
+        .eq("lease_until", send.lease_until)
+        .select("id")
+        .throwOnError()
+        .single();
+      result.sent++;
+      sentOrgs.add(send.org_id);
       await scoped.insert("lead_events", {
         lead_id: send.lead_id!,
         type: "email_sent",
@@ -179,16 +222,26 @@ export async function dispatchDueSends(
         },
         db,
       );
-      sentOrgs.add(send.org_id);
-      result.sent++;
     } catch (e) {
+      // Never convert an accepted or ambiguous delivery to a definitive rejection.
+      // Unconfirmed rows retain their lease and retry with the same idempotency key.
+      if (accepted || !(e instanceof EmailSendError && e.permanent)) {
+        console.error("Delivery requires reconciliation", send.id);
+        if (!accepted) result.failed++;
+        continue;
+      }
       result.failed++;
       await scoped
         .update("sends", {
           status: "failed",
           error: (e instanceof Error ? e.message : "send failed").slice(0, 500),
         })
-        .eq("id", send.id);
+        .eq("id", send.id)
+        .eq("status", "queued")
+        .eq("lease_until", send.lease_until)
+        .select("id")
+        .throwOnError()
+        .single();
     }
   }
   for (const orgId of sentOrgs) await maybeFirstValue(db, orgId);
