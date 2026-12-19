@@ -115,6 +115,9 @@ describe("campaign dispatch", () => {
     expect(mine[0]!.to).toMatch(/^yes-/);
     expect(mine[0]!.text).toContain("Hi Test,");
     expect(mine[0]!.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    expect(mine[0]!.headers?.["List-Unsubscribe"]).toMatch(
+      /\/api\/public\/unsubscribe\/[a-f0-9-]+>$/,
+    );
     expect(mine[0]!.from).toContain(t.org.name);
 
     // The non-consented lead's enrolment was stopped, not left waiting.
@@ -164,8 +167,17 @@ describe("campaign dispatch", () => {
     expect(await unsubscribeByToken(db, l!.unsubscribe_token)).toMatchObject({
       orgName: t.org.name,
     });
-    // Idempotent.
-    expect(await unsubscribeByToken(db, l!.unsubscribe_token)).not.toBeNull();
+    // A replay must not inflate first-party campaign analytics.
+    await Promise.all([
+      unsubscribeByToken(db, l!.unsubscribe_token),
+      unsubscribeByToken(db, l!.unsubscribe_token),
+    ]);
+    const { count: unsubscribes } = await db
+      .from("events")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", t.org.id)
+      .eq("name", "email_unsubscribed");
+    expect(unsubscribes).toBe(1);
     await makeDue(cid);
     await dispatchDueSends(db, { origin, provider });
     const { count } = await db

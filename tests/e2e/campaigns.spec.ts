@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import type { ServiceSupabase } from "../../lib/db/service";
 import { dispatchDueSends } from "../../lib/email/dispatch";
-import { MockEmailProvider } from "../../lib/email/provider";
+import { MockEmailProvider, mockOutbox } from "../../lib/email/provider";
 import {
   expectNoHorizontalOverflow,
   onboardedTenant,
@@ -103,7 +103,7 @@ test("a 2-step campaign sends only after both emails are approved, only to peopl
   await page.goto(`/${t.org.slug}/campaigns`);
   await page.getByRole("link", { name: /Welcome new enquiries/ }).click();
   await page.getByRole("button", { name: "Start campaign" }).click();
-  await expect(page.getByText("Live. 1 person will get these emails.")).toBeVisible();
+  await expect(page.getByText("Test campaign started. No real emails will be sent.")).toBeVisible();
 
   // Run the dispatcher (the scheduled function's job) with the mock sender.
   const db = svc as unknown as ServiceSupabase;
@@ -157,7 +157,13 @@ test("a 2-step campaign sends only after both emails are approved, only to peopl
   expect(after?.unsubscribed_at).not.toBeNull();
 
   // Mail clients' one-click POST works too (idempotent).
-  const oneClick = await page.request.post(`/api/public/unsubscribe/${yes.unsubscribe_token}`);
+  const header = mockOutbox.find((m) => m.idempotencyKey === sends![0]!.id)?.headers?.[
+    "List-Unsubscribe"
+  ];
+  expect(header).toBe(`<${baseURL}/api/public/unsubscribe/${yes.unsubscribe_token}>`);
+  const oneClick = await page.request.post(header!.slice(1, -1), {
+    form: { "List-Unsubscribe": "One-Click" },
+  });
   expect(oneClick.status()).toBe(200);
 });
 
