@@ -32,3 +32,23 @@ All variables are optional in code. A missing key degrades to a labelled mock or
 Build-time only (set automatically): `CONTEXT` (Netlify) → `NEXT_PUBLIC_APP_ENV`.
 
 Test-only: `RATE_LIMIT_BYPASS=1` (ignored in production builds; D-018), `TEST_DATABASE_URL` (defaults to the local Supabase stack), `ALLOW_REMOTE_TEST_DB=1` (for a dedicated test project only), `E2E_BASE_URL` (runs e2e against a deployed preview).
+
+## FA-PUB-001: local publishing simulation only
+
+Use a disposable local Supabase CLI database at `http://127.0.0.1:54321` (or `http://localhost:54321`), and only local test keys. Apply migrations to that disposable database, not the hosted beta. Put `AETHER_MOCK_PUBLISHING=1` in local `.env.local`, run `pnpm dev`, and start the worker separately:
+
+```sh
+pnpm exec tsx --env-file=.env.local scripts/mock-publishing-worker.ts
+# One bounded batch for local tests:
+pnpm exec tsx --env-file=.env.local scripts/mock-publishing-worker.ts --once
+```
+
+Select a synthetic Growth/Advanced business, approve a LinkedIn or Facebook draft, then explicitly confirm the exact text, mock destination and UTC schedule. Refresh the Review page to see the separate simulated receipt or blocked/cancelled status. Nothing is posted externally. The worker polls every five seconds and does not run in Netlify or in production builds. Do not configure this flag on Netlify, use production keys, or apply the new migration to production.
+
+Optional authenticated E2E, against the same isolated dev server and test database:
+
+```sh
+AETHER_MOCK_PUBLISHING=1 E2E_BASE_URL=http://127.0.0.1:3000 pnpm exec playwright test tests/e2e/mock-publishing.spec.ts
+```
+
+Full isolated Supabase integration and signed-in desktop/mobile browser verification are required before any future staged deployment.

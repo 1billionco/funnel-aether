@@ -9,6 +9,9 @@ import { getPrimaryBrand } from "@/lib/brands";
 import { FULL_PAGE_SIZE, LITE_PAGE_SIZE } from "@/lib/lite-mode";
 import { isLiteMode } from "@/lib/lite-mode.server";
 import { cn } from "@/lib/utils";
+import { MockPublishingCalendar } from "@/components/review/mock-publishing";
+import { can } from "@/lib/credits/plans";
+import { mockPublishingEnabled } from "@/lib/publishing/mock-mode";
 
 export const metadata: Metadata = { title: "Review" };
 
@@ -78,6 +81,30 @@ export default async function ReviewPage({ params, searchParams }: PageProps<"/[
     if (d) selected = { ...(d as unknown as DraftDetailData), versions: versions ?? [] };
   }
 
+  const mockEnabled = mockPublishingEnabled();
+  // Keep this additional query entirely off the normal production path.
+  const mockJobs = mockEnabled
+    ? await Promise.all([
+        db
+          .from("mock_publish_jobs")
+          .select(
+            "id,draft_id,draft_label,channel,scheduled_for,status,receipt,delivered_at,blocked_reason",
+          )
+          .eq("org_id", org.id)
+          .eq("status", "queued")
+          .order("scheduled_for")
+          .limit(50),
+        db
+          .from("mock_publish_jobs")
+          .select(
+            "id,draft_id,draft_label,channel,scheduled_for,status,receipt,delivered_at,blocked_reason",
+          )
+          .eq("org_id", org.id)
+          .neq("status", "queued")
+          .order("scheduled_for", { ascending: false })
+          .limit(20),
+      ])
+    : null;
   const baseQuery = filter.id === "waiting" ? "" : `status=${filter.id}`;
   return (
     <>
@@ -103,6 +130,13 @@ export default async function ReviewPage({ params, searchParams }: PageProps<"/[
           </Link>
         ))}
       </nav>
+      {mockJobs ? (
+        <MockPublishingCalendar
+          slug={slug}
+          jobs={[...(mockJobs[0].data ?? []), ...(mockJobs[1].data ?? [])]}
+          error={!!mockJobs[0].error || !!mockJobs[1].error}
+        />
+      ) : null}
       <ReviewWorkspace
         slug={slug}
         items={items}
@@ -110,6 +144,7 @@ export default async function ReviewPage({ params, searchParams }: PageProps<"/[
         brandName={brand?.name ?? org.name}
         canEdit={role === "owner" || role === "editor"}
         canDecide
+        mockPublishing={mockEnabled && can(org, "social_assets")}
         baseQuery={baseQuery}
         welcome={sp.welcome === "1"}
       />

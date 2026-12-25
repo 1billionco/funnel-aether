@@ -49,6 +49,7 @@ import { wordDiff } from "@/lib/diff";
 import { formatCredits } from "@/lib/format";
 import { useGeneration } from "@/lib/hooks/use-generation";
 import { cn } from "@/lib/utils";
+import { MockPublishForm } from "./mock-publishing";
 
 export interface DraftDetailData {
   id: string;
@@ -108,6 +109,7 @@ export function DraftDetail({
   brandName,
   canEdit,
   canDecide,
+  mockPublishing = false,
   onDecided,
   backHref,
 }: {
@@ -116,6 +118,7 @@ export function DraftDetail({
   brandName: string;
   canEdit: boolean;
   canDecide: boolean;
+  mockPublishing?: boolean;
   onDecided?: () => void;
   backHref?: string;
 }) {
@@ -515,6 +518,7 @@ export function DraftDetail({
           </Button>
         </form>
       ) : null}
+      {mockPublishing && canDecide ? <MockPublishForm slug={slug} draft={draft} /> : null}
       {draft.scheduled_for ? (
         <p className="text-sm text-muted">
           Reminder set for{" "}

@@ -156,6 +156,7 @@ export function ReviewWorkspace({
   brandName,
   canEdit,
   canDecide,
+  mockPublishing = false,
   baseQuery,
   welcome,
 }: {
@@ -165,6 +166,7 @@ export function ReviewWorkspace({
   brandName: string;
   canEdit: boolean;
   canDecide: boolean;
+  mockPublishing?: boolean;
   baseQuery: string;
   welcome: boolean;
 }) {
@@ -295,6 +297,7 @@ export function ReviewWorkspace({
               brandName={brandName}
               canEdit={canEdit}
               canDecide={canDecide}
+              mockPublishing={mockPublishing}
               onDecided={goNext}
               backHref={`/${slug}/review${baseQuery ? `?${baseQuery}` : ""}`}
             />
