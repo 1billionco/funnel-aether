@@ -1,3 +1,5 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 # Netlify config. Netlify auto-detects Next.js and deploys it with its
 # OpenNext-based Next.js runtime; no plugin entry is needed.
 [build]
@@ -7,6 +9,10 @@
 [build.environment]
   NODE_VERSION = "22"
   NEXT_TELEMETRY_DISABLED = "1"
+
+# Serve matching client/server versions during production deploy transitions.
+[context.production.environment]
+  NETLIFY_NEXT_SKEW_PROTECTION = "true"
 
 # Standalone background / scheduled functions (not Next.js routes).
 # Background functions use the "-background" filename suffix (up to 15 min).
