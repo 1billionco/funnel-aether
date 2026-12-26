@@ -3,7 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { friendlyError } from "@/lib/auth/errors";
+import { friendlyError, magicLinkFeedback } from "@/lib/auth/errors";
 import { googleSignInEnabled } from "@/lib/auth/providers";
 import { INVITE_COOKIE, INVITE_COOKIE_OPTIONS } from "@/lib/auth/invite-cookie";
 import { requestOrigin } from "@/lib/auth/origin";
@@ -142,22 +142,24 @@ export async function sendMagicLink(
   }
 
   const next = safeNextPath(parsed.data.next, isSignUp ? "/onboarding" : "");
-  const { error } = await db.auth.signInWithOtp({
-    email: parsed.data.email,
-    options: {
-      shouldCreateUser: isSignUp,
-      emailRedirectTo: `${await origin()}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
-    },
-  });
-  // Don't reveal whether an account exists when signing in.
-  if (error) console.error("[auth/magic-link]", error.code ?? "", error.message);
-  if (error && isSignUp)
-    return { message: friendlyError(error.code ?? error.message), email: parsed.data.email };
-  return {
-    ok: true,
-    email: parsed.data.email,
-    message: `We've sent a sign-in link to ${parsed.data.email}. It works once, for the next hour.`,
-  };
+  try {
+    const { error } = await db.auth.signInWithOtp({
+      email: parsed.data.email,
+      options: {
+        shouldCreateUser: isSignUp,
+        emailRedirectTo: `${await origin()}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
+      },
+    });
+    // Log only the provider code/status, never caller emails, links or raw error details.
+    if (error) console.error("[auth/magic-link]", error.code ?? "unknown", error.status ?? 0);
+    return { ...magicLinkFeedback(isSignUp, error), email: parsed.data.email };
+  } catch {
+    console.error("[auth/magic-link]", "transport_failure");
+    return {
+      ...magicLinkFeedback(isSignUp, { code: "transport_failure" }),
+      email: parsed.data.email,
+    };
+  }
 }
 
 export async function signInWithGoogle(formData: FormData) {
