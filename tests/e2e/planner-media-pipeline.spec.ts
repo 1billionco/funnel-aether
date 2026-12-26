@@ -75,6 +75,7 @@ test("planned LinkedIn draft, private visual, explicit approval and exact mock q
   await expect(form.getByAltText("Fictional bookkeeping graphic")).toBeVisible();
   const when = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
   await form.getByLabel("Schedule time (UTC)").fill(when);
+  await expect(form.getByText(/^Delivery time:/)).toBeVisible();
   await form.getByRole("checkbox").check();
   await form.getByRole("button", { name: "Approve & schedule mock delivery" }).click();
   const cal = page.getByRole("region", { name: "Mock publishing schedule" });
