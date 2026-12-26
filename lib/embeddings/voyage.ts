@@ -29,15 +29,27 @@ export class VoyageEmbeddingProvider implements EmbeddingProvider {
         signal: AbortSignal.timeout(30_000),
       });
       if (!res.ok) {
-        throw new Error(
-          `Voyage embeddings failed (${res.status}): ${(await res.text()).slice(0, 300)}`,
-        );
+        throw new Error(`Voyage embeddings failed (${res.status})`);
       }
       const json = (await res.json()) as {
         data: { embedding: number[]; index: number }[];
         usage?: { total_tokens?: number };
       };
-      for (const d of [...json.data].sort((a, b) => a.index - b.index)) vectors.push(d.embedding);
+      // Reject incomplete or misaligned batches before a caller changes stored vectors.
+      if (!Array.isArray(json.data) || json.data.length !== batch.length)
+        throw new Error("Incomplete embedding batch");
+      const ordered = [...json.data].sort((a, b) => a.index - b.index);
+      for (const [index, d] of ordered.entries()) {
+        if (
+          d.index !== index ||
+          !Array.isArray(d.embedding) ||
+          d.embedding.length !== this.dimensions ||
+          !d.embedding.every(Number.isFinite)
+        ) {
+          throw new Error("Invalid embedding response");
+        }
+        vectors.push(d.embedding);
+      }
       totalTokens += json.usage?.total_tokens ?? 0;
     }
     return { vectors, totalTokens };

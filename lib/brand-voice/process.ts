@@ -154,34 +154,56 @@ export async function processDocument(db: ServiceSupabase, documentId: string) {
 export async function reembedBrand(db: ServiceSupabase, orgId: string, brandId: string) {
   const embedder = getEmbeddingProvider();
   const scoped = withOrg(db, orgId);
-  const { data: stale } = await scoped
-    .select("brand_chunks", "id, content")
-    .eq("brand_id", brandId)
-    .neq("embedding_model", embedder.model);
-  const rows = (stale ?? []) as { id: string; content: string }[];
-  for (let i = 0; i < rows.length; i += 64) {
-    const batch = rows.slice(i, i + 64);
+  if (embedder.isMock) throw new Error("Re-indexing requires a live embedding provider");
+  const { data: org, error: lookupError } = await db
+    .from("organizations")
+    .select("is_demo")
+    .eq("id", orgId)
+    .is("deleted_at", null)
+    .single();
+  if (lookupError || !org || org.is_demo)
+    throw new Error("Re-indexing requires an active non-demo organization");
+  let reembedded = 0;
+  for (;;) {
+    const { data: stale, error } = await scoped
+      .select("brand_chunks", "id, content")
+      .eq("brand_id", brandId)
+      .neq("embedding_model", embedder.model)
+      .order("id")
+      .limit(64);
+    if (error) throw error;
+    if (!stale?.length) return { reembedded };
+    const batch = stale as { id: string; content: string }[];
+
     const { vectors, totalTokens } = await embedder.embed(
       batch.map((r) => r.content),
       "document",
     );
     for (let j = 0; j < batch.length; j++) {
-      await scoped
+      const { error: writeError } = await scoped
         .update("brand_chunks", {
           embedding: toVectorLiteral(vectors[j]!),
           embedding_model: embedder.model,
         })
-        .eq("id", batch[j]!.id);
+        .eq("id", batch[j]!.id)
+        .select("id")
+        .single();
+      if (writeError) throw writeError;
+      reembedded++;
     }
     await recordUsage(db, {
       orgId,
       feature: "reembed_brand",
       provider: embedder.isMock ? "mock" : "voyage",
       model: embedder.model,
-      usage: { inputTokens: totalTokens, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      usage: {
+        inputTokens: totalTokens,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+      },
       isMock: embedder.isMock,
       refId: brandId,
     });
   }
-  return { reembedded: rows.length };
 }

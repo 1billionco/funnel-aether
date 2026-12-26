@@ -18,6 +18,8 @@ import { CAMPAIGN_STATUS } from "@/lib/campaigns/labels";
 import { audienceCounts, campaignStats, loadCampaign } from "@/lib/campaigns/queries";
 import { activationBlockers, describeAudience, readAudience } from "@/lib/campaigns/rules";
 import { limit } from "@/lib/credits/plans";
+import { deliveryMode, deliveryUnavailable } from "@/lib/email/readiness";
+import { createSupabaseServiceClient } from "@/lib/db/service";
 import { listForms } from "@/lib/leads/queries";
 
 export const metadata: Metadata = { title: "Campaign" };
@@ -48,7 +50,10 @@ export default async function CampaignPage({ params }: PageProps<"/[org]/campaig
         .eq("org_id", org.id)
         .eq("status", "active")
         .neq("id", campaign.id),
-      db.from("app_settings").select("email_sending_paused").maybeSingle(),
+      createSupabaseServiceClient()
+        ?.from("app_settings")
+        .select("email_sending_paused")
+        .maybeSingle() ?? { data: null },
     ]);
   const editable = canEdit(role) && (campaign.status === "draft" || campaign.status === "paused");
   const st = CAMPAIGN_STATUS[campaign.status];
@@ -65,6 +70,9 @@ export default async function CampaignPage({ params }: PageProps<"/[org]/campaig
     otherActiveCampaigns: otherActive ?? 0,
     globalSendingPaused: !!settings?.email_sending_paused,
   });
+  const mode = deliveryMode();
+  if (mode === "off") blockers.push(deliveryUnavailable);
+  if (!settings) blockers.push("Sending status is unavailable. Refresh and try again.");
   const stepLimit = limit(org, "steps_per_sequence");
 
   return (
@@ -83,6 +91,16 @@ export default async function CampaignPage({ params }: PageProps<"/[org]/campaig
           </span>
         }
       />
+      {mode === "test" && (
+        <p role="status" className="mb-4 text-sm">
+          Test mode. No real emails will be sent.
+        </p>
+      )}
+      {mode === "off" && campaign.status === "active" && (
+        <p role="status" className="mb-4 text-sm">
+          Email delivery is unavailable. Scheduled emails are on hold.
+        </p>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="flex flex-col gap-6">
           <Card>

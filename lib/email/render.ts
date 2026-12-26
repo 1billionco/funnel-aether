@@ -16,6 +16,7 @@ export interface RenderInput {
   businessName: string;
   businessAddress: string;
   unsubscribeUrl: string;
+  oneClickUrl: string;
   /** Builds the tracked URL for the i-th link in the email. */
   clickUrl: (index: number) => string;
   aiFooter?: boolean;
@@ -115,7 +116,7 @@ export function renderCampaignEmail(input: RenderInput): RenderedEmail {
     links,
     headers: {
       // RFC 8058 one-click unsubscribe (Gmail and Yahoo require it for bulk senders).
-      "List-Unsubscribe": `<${input.unsubscribeUrl}>`,
+      "List-Unsubscribe": `<${input.oneClickUrl}>`,
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     },
   };

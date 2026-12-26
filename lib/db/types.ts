@@ -1623,6 +1623,7 @@ export type Database = {
           id: string;
           is_mock: boolean;
           lead_id: string | null;
+          lease_until: string | null;
           links: NonNullable<Json>;
           opened_at: string | null;
           org_id: string;
@@ -1642,6 +1643,7 @@ export type Database = {
           id?: string;
           is_mock?: boolean;
           lead_id?: string | null;
+          lease_until?: string | null;
           links?: NonNullable<Json>;
           opened_at?: string | null;
           org_id: string;
@@ -1660,6 +1662,7 @@ export type Database = {
           id?: string;
           is_mock?: boolean;
           lead_id?: string | null;
+          lease_until?: string | null;
           links?: NonNullable<Json>;
           opened_at?: string | null;
           org_id?: string;
@@ -1913,6 +1916,24 @@ export type Database = {
         Returns: Json;
       };
       check_invite_code: { Args: { p_code: string }; Returns: boolean };
+      apply_delivery_event: {
+        Args: {
+          p_event: string;
+          p_message: string;
+          p_kind: string;
+          p_permanent: boolean;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      send_allowed: {
+        Args: { p_send: string; p_lease: string; p_email: string };
+        Returns: boolean;
+      };
+      claim_delivery_batch: {
+        Args: { p_limit: number; p_org_monthly_caps: Json };
+        Returns: Database["public"]["Tables"]["sends"]["Row"][];
+      };
       claim_due_sends: {
         Args: { p_limit: number; p_org_monthly_caps?: Json };
         Returns: {
@@ -1925,6 +1946,7 @@ export type Database = {
           id: string;
           is_mock: boolean;
           lead_id: string | null;
+          lease_until: string | null;
           links: NonNullable<Json>;
           opened_at: string | null;
           org_id: string;

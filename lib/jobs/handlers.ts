@@ -50,7 +50,7 @@ export async function runJob(db: ServiceSupabase, jobId: string) {
   const { data: job } = await db.from("jobs").select("*").eq("id", jobId).maybeSingle();
   if (!job || job.status === "succeeded" || job.status === "running") return;
   const handler = JOB_HANDLERS[job.type as JobType];
-  await db
+  const { data: claimed, error } = await db
     .from("jobs")
     .update({
       status: "running",
@@ -59,7 +59,13 @@ export async function runJob(db: ServiceSupabase, jobId: string) {
       progress: 5,
     })
     .eq("id", jobId)
-    .eq("org_id", job.org_id);
+    .eq("org_id", job.org_id)
+    .eq("status", job.status)
+    .eq("attempts", job.attempts)
+    .select("id")
+    .maybeSingle();
+  if (error) throw error;
+  if (!claimed) return;
   try {
     if (!handler) throw new Error(`Unknown job type ${job.type}`);
     const result = await handler(db, (job.payload ?? {}) as Record<string, unknown>, job.org_id);
