@@ -39,6 +39,15 @@ export interface CreateStudioProps {
   /** Onboarding: one preset template, compact layout, custom finish. */
   compact?: boolean;
   initialTemplateId?: string;
+  /** Explicit handoff from a reviewed internal planning suggestion; never starts generation. */
+  initialPlanBrief?: {
+    brandId: string;
+    channel: Channel;
+    goal: string;
+    offer: string;
+    audience: string;
+    details: string;
+  };
   onDone?: React.ReactNode;
 }
 
@@ -54,16 +63,23 @@ const kindOf = (t: OutputType): Kind => (t === "landing_copy" || t === "seo_brie
 
 export function CreateStudio(props: CreateStudioProps) {
   const initial = props.templates.find((t) => t.id === props.initialTemplateId);
-  const [kind, setKind] = React.useState<Kind>(initial ? kindOf(initial.type) : "short");
-  const [channels, setChannels] = React.useState<Channel[]>(
-    initial ? (initial.channels ?? [initial.channel]) : ["instagram"],
+  const plan = props.initialPlanBrief;
+  const [kind, setKind] = React.useState<Kind>(
+    plan ? "short" : initial ? kindOf(initial.type) : "short",
   );
-  const [goal, setGoal] = React.useState(initial?.goal ?? "");
-  const [details, setDetails] = React.useState(initial?.details ?? "");
-  const [offer, setOffer] = React.useState(props.defaults.offer);
-  const [audience, setAudience] = React.useState(props.defaults.audience);
+  const [channels, setChannels] = React.useState<Channel[]>(
+    plan ? [plan.channel] : initial ? (initial.channels ?? [initial.channel]) : ["instagram"],
+  );
+  const [goal, setGoal] = React.useState(plan?.goal ?? initial?.goal ?? "");
+  const [details, setDetails] = React.useState(plan?.details ?? initial?.details ?? "");
+  const [offer, setOffer] = React.useState(plan?.offer ?? props.defaults.offer);
+  const [audience, setAudience] = React.useState(plan?.audience ?? props.defaults.audience);
   const [variants, setVariants] = React.useState(
-    initial ? defaultVariants(kindOf(initial.type), initial.channels ?? [initial.channel]) : 2,
+    plan
+      ? 1
+      : initial
+        ? defaultVariants(kindOf(initial.type), initial.channels ?? [initial.channel])
+        : 2,
   );
   const [running, setRunning] = React.useState(false);
   const [finished, setFinished] = React.useState<{ drafts: number; channels: number } | null>(null);
@@ -134,6 +150,7 @@ export function CreateStudio(props: CreateStudioProps) {
       jobs.map(
         (j) =>
           runners.current.get(j.channel)?.run({
+            ...(plan ? { brandId: plan.brandId, fromContentPlan: true as const } : {}),
             type: j.type,
             channel: j.channel,
             variants: j.variants,
@@ -155,7 +172,7 @@ export function CreateStudio(props: CreateStudioProps) {
   return (
     <div className={cn("grid gap-6", !props.compact && "lg:grid-cols-[minmax(0,26rem)_1fr]")}>
       <div className="flex flex-col gap-6">
-        {!props.compact ? (
+        {!props.compact && !plan ? (
           <section aria-labelledby="templates-title">
             <h2 id="templates-title" className="mb-3 text-sm font-medium text-muted">
               Start from a template
@@ -184,7 +201,7 @@ export function CreateStudio(props: CreateStudioProps) {
               id="out-type"
               value={kind}
               onValueChange={(v) => changeKind(v as Kind)}
-              disabled={running}
+              disabled={running || !!plan}
               options={KIND_OPTIONS}
             />
           </div>
@@ -216,7 +233,7 @@ export function CreateStudio(props: CreateStudioProps) {
                         type="checkbox"
                         className="sr-only"
                         checked={on}
-                        disabled={blocked || running}
+                        disabled={blocked || running || !!plan}
                         onChange={() => toggleChannel(c)}
                       />
                       {on ? <Check className="size-4" aria-hidden /> : null}

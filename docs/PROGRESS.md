@@ -158,3 +158,9 @@ See `docs/SECURITY_AUDIT.md`. Fixed: invite-code guessing through the Data API, 
 **Tests:** unit 187 · db 70 · e2e 65 + 2 viewport skips (new: multi-channel run with credits, usage events, the daily limit and Review).
 
 **Joshua to do:** apply migration `20261030000100_tiktok_channel.sql` after `20261029000100_aggregates.sql`.
+
+## FA-PUB-001 — Publishing engine foundation (local mock only)
+
+**Built:** an explicit confirmation action, immutable approved snapshot and durable, tenant-scoped delivery record for approved LinkedIn/Facebook drafts, a separate Review calendar with readable labels/cancellation, and a local worker with atomically recorded simulated receipts. Existing manual reminders and actual posted/sent status remain unchanged. Disabled by default; no provider requests, OAuth connections or real posts.
+
+**Release gate:** reconcile the current campaign/security preview and the separate Phase A/B environment isolation work; run the full local Supabase DB suite and authenticated desktop/mobile browser flow, verify independent review and obtain founder approval. No production migration or deployment in this increment. A real provider integration is the next workstream once developer access and staging are established.

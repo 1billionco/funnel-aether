@@ -48,6 +48,136 @@ export type Database = {
         };
         Relationships: [];
       };
+      founder_image_trials: {
+        Row: {
+          id: string;
+          org_id: string;
+          draft_id: string;
+          brand_id: string;
+          actor: string;
+          expected_updated_at: string;
+          direction: string;
+          alt_text: string;
+          state: string;
+          reserved_at: string;
+          started_at: string | null;
+          finished_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          draft_id: string;
+          brand_id: string;
+          actor: string;
+          expected_updated_at: string;
+          direction: string;
+          alt_text: string;
+          state?: string;
+          reserved_at?: string;
+          started_at?: string | null;
+          finished_at?: string | null;
+        };
+        Update: { state?: string; started_at?: string | null; finished_at?: string | null };
+        Relationships: [];
+      };
+      mock_publish_jobs: {
+        Row: {
+          id: string;
+          org_id: string;
+          draft_id: string;
+          brand_id: string;
+          channel: string;
+          destination: string;
+          draft_label: string | null;
+          scheduled_for: string;
+          draft_updated_at: string;
+          draft_approved_at: string;
+          draft_approved_by: string;
+          approval_event_id: number;
+          approved_version: number | null;
+          approved_by: string;
+          approved_at: string;
+          snapshot: NonNullable<Json>;
+          status: string;
+          receipt: string | null;
+          delivered_at: string | null;
+          cancelled_by: string | null;
+          cancelled_at: string | null;
+          blocked_reason: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          org_id: string;
+          draft_id: string;
+          brand_id: string;
+          channel: string;
+          destination?: never;
+          draft_label?: never;
+          scheduled_for: string;
+          draft_updated_at: string;
+          draft_approved_at: string;
+          draft_approved_by: string;
+          approval_event_id: number;
+          approved_version?: number | null;
+          approved_by: string;
+          approved_at?: string;
+          snapshot: NonNullable<Json>;
+          status?: string;
+          receipt?: string | null;
+          delivered_at?: string | null;
+          cancelled_by?: string | null;
+          cancelled_at?: string | null;
+          blocked_reason?: string | null;
+        };
+        Update: {
+          id?: string;
+          org_id?: string;
+          draft_id?: string;
+          brand_id?: string;
+          channel?: string;
+          destination?: never;
+          draft_label?: never;
+          scheduled_for?: string;
+          draft_updated_at?: string;
+          draft_approved_at?: string;
+          draft_approved_by?: string;
+          approval_event_id?: number;
+          approved_version?: number | null;
+          approved_by?: string;
+          approved_at?: string;
+          snapshot?: NonNullable<Json>;
+          status?: string;
+          receipt?: string | null;
+          delivered_at?: string | null;
+          cancelled_by?: string | null;
+          cancelled_at?: string | null;
+          blocked_reason?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mock_publish_jobs_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "mock_publish_jobs_org_id_draft_id_brand_id_fkey";
+            columns: ["org_id", "draft_id", "brand_id"];
+            isOneToOne: false;
+            referencedRelation: "drafts";
+            referencedColumns: ["org_id", "id", "brand_id"];
+          },
+          {
+            foreignKeyName: "mock_publish_jobs_org_id_brand_id_fkey";
+            columns: ["org_id", "brand_id"];
+            isOneToOne: false;
+            referencedRelation: "brands";
+            referencedColumns: ["org_id", "id"];
+          },
+        ];
+      };
       ai_daily_spend: {
         Row: {
           actual_usd: number;
@@ -1683,6 +1813,65 @@ export type Database = {
     };
     Functions: {
       admin_rollup: { Args: { p_since: string }; Returns: Json };
+      cancel_mock_publish: {
+        Args: { p_org: string; p_job: string; p_actor: string };
+        Returns: boolean;
+      };
+      dispatch_due_founder_preview_publishes: {
+        Args: { p_org: string; p_limit?: number };
+        Returns: number;
+      };
+      dispatch_due_mock_publishes: { Args: { p_limit?: number }; Returns: number };
+      approve_mock_media: {
+        Args: {
+          p_org: string;
+          p_draft: string;
+          p_actor: string;
+          p_expected_updated_at: string;
+          p_title: string | null;
+          p_body: string;
+          p_metadata: Json;
+        };
+        Returns: boolean;
+      };
+      set_mock_media: {
+        Args: {
+          p_org: string;
+          p_draft: string;
+          p_actor: string;
+          p_expected_updated_at: string;
+          p_png: string | null;
+          p_width: number | null;
+          p_height: number | null;
+          p_alt: string | null;
+        };
+        Returns: boolean;
+      };
+      read_mock_media: {
+        Args: {
+          p_org: string;
+          p_actor: string;
+          p_draft: string;
+          p_asset: string;
+          p_digest: string;
+        };
+        Returns: string | null;
+      };
+      schedule_mock_publish: {
+        Args: {
+          p_org: string;
+          p_draft: string;
+          p_actor: string;
+          p_when: string;
+          p_expected_updated_at: string;
+          p_channel: string;
+          p_title: string | null;
+          p_body: string;
+          p_metadata: Json;
+        };
+        Returns: string;
+      };
+
       ai_spend_gate: { Args: { p_est_cost_usd: number }; Returns: string };
       brand_centroid: { Args: { p_brand: string; p_model: string }; Returns: string };
       brand_document_stats: {

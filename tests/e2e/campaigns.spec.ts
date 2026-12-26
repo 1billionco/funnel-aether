@@ -110,11 +110,13 @@ test("a 2-step campaign sends only after both emails are approved, only to peopl
   const provider = new MockEmailProvider();
   await expect(async () => {
     await dispatchDueSends(db, { origin: baseURL!, provider });
-    const { count } = await svc
+    // A concurrent dispatcher can create the row before recording delivery.
+    // Wait for actual completion, not just the existence of a claimed send.
+    const { data: first } = await svc
       .from("sends")
-      .select("id", { count: "exact", head: true })
+      .select("subject,lead_id,status")
       .eq("org_id", t.org.id);
-    expect(count).toBe(1);
+    expect(first).toEqual([{ subject: "Welcome to Hartley", lead_id: yes.id, status: "sent" }]);
   }).toPass({ timeout: 10_000 });
   // Step 2 becomes due.
   await svc
@@ -122,7 +124,18 @@ test("a 2-step campaign sends only after both emails are approved, only to peopl
     .update({ next_send_at: new Date(Date.now() - 1000).toISOString() })
     .eq("org_id", t.org.id)
     .eq("status", "active");
-  await dispatchDueSends(db, { origin: baseURL!, provider });
+  await expect(async () => {
+    await dispatchDueSends(db, { origin: baseURL!, provider });
+    const { data: completed } = await svc
+      .from("sends")
+      .select("subject,lead_id,status")
+      .eq("org_id", t.org.id)
+      .order("created_at");
+    expect(completed).toEqual([
+      { subject: "Welcome to Hartley", lead_id: yes.id, status: "sent" },
+      { subject: "Three tips for year end", lead_id: yes.id, status: "sent" },
+    ]);
+  }).toPass({ timeout: 10_000 });
   const { data: sends } = await svc
     .from("sends")
     .select("id, subject, lead_id, status")
