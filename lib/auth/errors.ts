@@ -39,3 +39,32 @@ export function friendlyError(codeOrMessage: string | undefined | null): string 
     return "You already have an account. Sign in instead.";
   return "Something went wrong. Please try again.";
 }
+
+/**
+ * Email-link requests are not delivery receipts. Sign-in must give the same
+ * public result for registered and unknown accounts, even on provider errors,
+ * so users cannot probe account existence. Operational failures are logged
+ * by the caller. Invite-gated sign-up can show a specific safe failure.
+ */
+export function magicLinkFeedback(
+  isSignUp: boolean,
+  error: { code?: string; message?: string } | null,
+): { ok: boolean; message: string } {
+  if (isSignUp && error) {
+    const reason = error.code ?? error.message;
+    const mapped = friendlyError(reason);
+    return {
+      ok: false,
+      message:
+        mapped === friendlyError(undefined)
+          ? "We couldn't request your email link right now. Wait a few minutes and try again."
+          : mapped,
+    };
+  }
+  return {
+    ok: true,
+    message: isSignUp
+      ? "Your email-link request was accepted. Check your inbox or spam folder and open the link in this browser. If it doesn't arrive, wait a few minutes and request another."
+      : "If the address matches an account and delivery succeeds, a sign-in link should arrive shortly. Check your inbox and spam folder, and open it in this browser. If it doesn't arrive, wait before requesting another link, or use your password. Repeated requests may need an hour to reset.",
+  };
+}
