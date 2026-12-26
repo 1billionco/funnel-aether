@@ -97,7 +97,9 @@ test.describe("email links", () => {
     await page.goto("/sign-in");
     await page.getByLabel("Email").fill(email);
     await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-    await expect(page.getByText(/sent a sign-in link/)).toBeVisible();
+    await expect(
+      page.getByText(/If the address matches an account and delivery succeeds/),
+    ).toBeVisible();
     return latestEmailLink(email);
   }
 
@@ -119,6 +121,32 @@ test.describe("email links", () => {
     await expect(otherPage).toHaveURL(/\/sign-in\?error=link_other_browser/);
     await expect(otherPage.getByText(/Your email is confirmed/)).toBeVisible();
     await other.close();
+  });
+});
+
+test.describe("sign-in recovery", () => {
+  test("stale server action offers a fresh page without automatically retrying", async ({
+    page,
+  }) => {
+    let intercepted = 0;
+    await page.route("**/sign-in", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      intercepted++;
+      return route.fulfill({
+        status: 409,
+        headers: { "x-nextjs-action-not-found": "1", "content-type": "text/plain" },
+        body: "Server Action not found",
+      });
+    });
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill("recovery@example.test");
+    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await expect(page.getByRole("button", { name: "Refresh and try again" })).toBeVisible();
+    expect(intercepted).toBe(1);
+    await page.getByRole("button", { name: "Refresh and try again" }).click();
+    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeEnabled();
+    expect(intercepted).toBe(1);
   });
 });
 
