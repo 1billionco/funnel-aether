@@ -19,6 +19,10 @@ import { cn } from "@/lib/utils";
 type Mode = "sign-in" | "sign-up";
 type Method = "link" | "password";
 
+const subscribeHydration = () => () => {};
+const clientHydrated = () => true;
+const serverHydrated = () => false;
+
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
@@ -43,6 +47,7 @@ export function AuthForm({
   google?: boolean;
 }) {
   const [method, setMethod] = React.useState<Method>("link");
+  const hydrated = React.useSyncExternalStore(subscribeHydration, clientHydrated, serverHydrated);
   const action =
     method === "link"
       ? sendMagicLink
@@ -60,10 +65,15 @@ export function AuthForm({
         <div className="mb-3 grid size-10 place-items-center rounded-full bg-primary-tint text-primary-fg">
           <Mail className="size-5" />
         </div>
-        <h2 className="font-display text-xl">Check your inbox</h2>
+        <h2 className="font-display text-xl">Check for your email link</h2>
         <p className="mt-2 text-muted">{state.message}</p>
-        <Button variant="link" className="mt-4" onClick={() => window.location.reload()}>
-          Use a different email
+        <Button
+          type="button"
+          variant="link"
+          className="mt-4"
+          onClick={() => window.location.reload()}
+        >
+          Request another link or change email
         </Button>
       </div>
     );
@@ -77,7 +87,12 @@ export function AuthForm({
             <input type="hidden" name="mode" value={mode} />
             <input type="hidden" name="next" value={next ?? ""} />
             <input type="hidden" name="inviteCode" value={invite} />
-            <Button type="submit" variant="outline" className="w-full">
+            <Button
+              type="submit"
+              variant="outline"
+              className="w-full"
+              disabled={!hydrated || pending}
+            >
               <svg viewBox="0 0 24 24" aria-hidden className="size-4">
                 <path
                   fill="#4285F4"
@@ -120,6 +135,7 @@ export function AuthForm({
             type="button"
             role="tab"
             aria-selected={method === value}
+            disabled={!hydrated || pending}
             onClick={() => setMethod(value)}
             className={cn(
               "inline-flex h-10 items-center justify-center gap-1.5 rounded-[6px] text-sm text-muted [&_svg]:size-4",
@@ -213,7 +229,7 @@ export function AuthForm({
           </p>
         ) : null}
 
-        <Button type="submit" loading={pending} className="w-full">
+        <Button type="submit" loading={pending} disabled={!hydrated} className="w-full">
           {pending
             ? "Please wait…"
             : method === "link"
@@ -223,6 +239,17 @@ export function AuthForm({
                 : "Create account"}
         </Button>
       </form>
+      <p className="text-sm text-muted">
+        Having trouble?{" "}
+        <button
+          type="button"
+          className="font-medium text-primary-fg underline underline-offset-4"
+          onClick={() => window.location.reload()}
+        >
+          Refresh this page
+        </button>{" "}
+        to load the latest version before trying again.
+      </p>
     </div>
   );
 }
