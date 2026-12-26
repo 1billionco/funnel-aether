@@ -4,17 +4,22 @@ import { revalidatePath } from "next/cache";
 import { requireOrg } from "@/lib/auth/session";
 import { can } from "@/lib/credits/plans";
 import { createSupabaseServiceClient } from "@/lib/db/service";
-import { mockPublishingEnabled } from "@/lib/publishing/mock-mode";
+import {
+  publishingPreviewConfigured,
+  publishingPreviewAllowed,
+} from "@/lib/publishing/founder-preview";
 import { cancelMockSchema, scheduleMockSchema } from "@/lib/publishing/mock-rules";
 
 const disabled = { ok: false, message: "Mock publishing is unavailable." };
 
 /** Only the verified server session supplies actor and org; SQL rechecks both. */
 export async function approveAndScheduleMock(slug: string, raw: unknown) {
-  if (!mockPublishingEnabled()) return disabled;
+  if (!publishingPreviewConfigured()) return disabled;
   const parsed = scheduleMockSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Check the post and confirmation." };
-  const { org, user } = await requireOrg(slug);
+  const session = await requireOrg(slug);
+  if (!publishingPreviewAllowed(session)) return disabled;
+  const { org, user } = session;
   if (!can(org, "social_assets")) return disabled;
   const svc = createSupabaseServiceClient();
   if (!svc) return disabled;
@@ -43,10 +48,12 @@ export async function approveAndScheduleMock(slug: string, raw: unknown) {
 }
 
 export async function cancelMockDelivery(slug: string, raw: unknown) {
-  if (!mockPublishingEnabled()) return disabled;
+  if (!publishingPreviewConfigured()) return disabled;
   const parsed = cancelMockSchema.safeParse(raw);
   if (!parsed.success) return disabled;
-  const { org, user } = await requireOrg(slug);
+  const session = await requireOrg(slug);
+  if (!publishingPreviewAllowed(session)) return disabled;
+  const { org, user } = session;
   const svc = createSupabaseServiceClient();
   if (!svc) return disabled;
   const { data, error } = await svc.rpc("cancel_mock_publish", {

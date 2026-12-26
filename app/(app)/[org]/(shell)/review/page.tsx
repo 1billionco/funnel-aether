@@ -11,7 +11,8 @@ import { isLiteMode } from "@/lib/lite-mode.server";
 import { cn } from "@/lib/utils";
 import { MockPublishingCalendar } from "@/components/review/mock-publishing";
 import { can } from "@/lib/credits/plans";
-import { mockPublishingEnabled } from "@/lib/publishing/mock-mode";
+import { hostedPreviewAllowed, publishingPreviewAllowed } from "@/lib/publishing/founder-preview";
+import { createSupabaseServiceClient } from "@/lib/db/service";
 
 export const metadata: Metadata = { title: "Review" };
 
@@ -39,7 +40,8 @@ const FILTERS = [
 export default async function ReviewPage({ params, searchParams }: PageProps<"/[org]/review">) {
   const { org: slug } = await params;
   const sp = await searchParams;
-  const { org, db, role } = await requireOrg(slug);
+  const session = await requireOrg(slug);
+  const { org, db, role } = session;
   const filter = FILTERS.find((f) => f.id === sp.status) ?? FILTERS[0];
   const lite = await isLiteMode();
   const pageSize = lite ? LITE_PAGE_SIZE : FULL_PAGE_SIZE;
@@ -84,7 +86,7 @@ export default async function ReviewPage({ params, searchParams }: PageProps<"/[
     if (d) selected = { ...(d as unknown as DraftDetailData), versions: versions ?? [] };
   }
 
-  const mockEnabled = mockPublishingEnabled();
+  const mockEnabled = publishingPreviewAllowed(session);
   // Keep this additional query entirely off the normal production path.
   const mockJobs = mockEnabled
     ? await Promise.all([
@@ -108,6 +110,16 @@ export default async function ReviewPage({ params, searchParams }: PageProps<"/[
           .limit(20),
       ])
     : null;
+  const hosted = hostedPreviewAllowed(session);
+  const trial = hosted
+    ? await createSupabaseServiceClient()
+        ?.from("founder_image_trials")
+        .select("state")
+        .eq("org_id", org.id)
+        .eq("actor", session.user.id)
+        .maybeSingle()
+    : null;
+  const trialStatus = trial?.data?.state;
   const baseQuery = filter.id === "waiting" ? "" : `status=${filter.id}`;
   return (
     <>
@@ -115,6 +127,29 @@ export default async function ReviewPage({ params, searchParams }: PageProps<"/[
         title="Review"
         description="Every AI draft waits here for your decision. Nothing is published or sent until you approve it."
       />
+      {hosted ? (
+        <aside
+          className="mb-3 rounded-card border border-line bg-surface p-3 text-sm"
+          aria-label="Founder preview status"
+        >
+          <strong>Private founder preview</strong>
+          <p>
+            Text drafting and social delivery are simulated. The one Cloudflare Free image trial is
+            separate. No social accounts are connected and nothing will be posted publicly.
+          </p>
+          <p>
+            {trial?.error
+              ? "Image trial status unavailable."
+              : !trialStatus
+                ? "Image trial available."
+                : trialStatus === "attached"
+                  ? "Image trial completed; review the attached visual and alt text."
+                  : trialStatus === "pending" || trialStatus === "running"
+                    ? "Image trial reserved. Refresh Review to check progress; no duplicate request will run."
+                    : "Image trial ended without attachment. No retry will be made."}
+          </p>
+        </aside>
+      ) : null}
       <nav
         aria-label="Filter drafts"
         className="mb-4 flex gap-1 overflow-x-auto border-b border-line"

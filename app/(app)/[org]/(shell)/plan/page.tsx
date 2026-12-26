@@ -11,7 +11,7 @@ import { getPrimaryBrand } from "@/lib/brands";
 import { draftsLeftToday, typicalEstimates } from "@/lib/credits/estimates";
 import { can } from "@/lib/credits/plans";
 import { createSupabaseServiceClient } from "@/lib/db/service";
-import { localPlanningEnabled } from "@/lib/planning/local-mode";
+import { planningPreviewAllowed } from "@/lib/planning/local-mode";
 import {
   addCalendarDays,
   isPlannerTimezone,
@@ -23,9 +23,10 @@ import { templatesFor } from "@/lib/templates";
 export const metadata: Metadata = { title: "Content plan" };
 
 export default async function PlanPage({ params }: PageProps<"/[org]/plan">) {
-  if (!localPlanningEnabled()) notFound();
   const { org: slug } = await params;
-  const { org, db, role } = await requireOrg(slug);
+  const session = await requireOrg(slug);
+  const { org, db, role } = session;
+  if (!planningPreviewAllowed(session)) notFound();
   if (org.status !== "active" || !canEdit(role) || !can(org, "social_assets")) notFound();
 
   // Exactly the same active primary brand as the existing Create workflow.

@@ -5,7 +5,10 @@ import { z } from "zod";
 import { requireOrg, canEdit } from "@/lib/auth/session";
 import { can } from "@/lib/credits/plans";
 import { createSupabaseServiceClient } from "@/lib/db/service";
-import { mockPublishingEnabled } from "@/lib/publishing/mock-mode";
+import {
+  publishingPreviewConfigured,
+  publishingPreviewAllowed,
+} from "@/lib/publishing/founder-preview";
 import { canonicalMockMedia } from "@/lib/publishing/mock-media";
 
 const requestSchema = z.object({
@@ -15,10 +18,12 @@ const requestSchema = z.object({
 const unavailable = { ok: false, message: "Mock media unavailable." };
 
 export async function changeMockMedia(slug: string, data: FormData) {
-  if (!mockPublishingEnabled()) return unavailable;
+  if (!publishingPreviewConfigured()) return unavailable;
   const req = requestSchema.safeParse({ draft: data.get("draft"), updated: data.get("updated") });
   if (!req.success) return unavailable;
-  const { org, user, role } = await requireOrg(slug);
+  const session = await requireOrg(slug);
+  if (!publishingPreviewAllowed(session)) return unavailable;
+  const { org, user, role } = session;
   if (!canEdit(role) || !can(org, "social_assets")) return unavailable;
   const svc = createSupabaseServiceClient();
   if (!svc) return unavailable;
@@ -52,7 +57,7 @@ export async function changeMockMedia(slug: string, data: FormData) {
   if (error || changed !== true)
     return {
       ok: false,
-      message: "The draft changed, or its local media limit was reached. Refresh and review.",
+      message: "The draft changed, or its preview media limit was reached. Refresh and review.",
     };
   revalidatePath(`/${org.slug}/review`);
   return { ok: true, message: "Image updated. Review and approve the draft again." };
@@ -69,10 +74,12 @@ const approveSchema = z
   })
   .strict();
 export async function approveReviewedMockMedia(slug: string, raw: unknown) {
-  if (!mockPublishingEnabled()) return unavailable;
+  if (!publishingPreviewConfigured()) return unavailable;
   const req = approveSchema.safeParse(raw);
   if (!req.success) return unavailable;
-  const { org, user, role } = await requireOrg(slug);
+  const session = await requireOrg(slug);
+  if (!publishingPreviewAllowed(session)) return unavailable;
+  const { org, user, role } = session;
   if (!["owner", "editor", "reviewer"].includes(role) || !can(org, "social_assets"))
     return unavailable;
   const svc = createSupabaseServiceClient();

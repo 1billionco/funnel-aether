@@ -48,6 +48,38 @@ export type Database = {
         };
         Relationships: [];
       };
+      founder_image_trials: {
+        Row: {
+          id: string;
+          org_id: string;
+          draft_id: string;
+          brand_id: string;
+          actor: string;
+          expected_updated_at: string;
+          direction: string;
+          alt_text: string;
+          state: string;
+          reserved_at: string;
+          started_at: string | null;
+          finished_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          draft_id: string;
+          brand_id: string;
+          actor: string;
+          expected_updated_at: string;
+          direction: string;
+          alt_text: string;
+          state?: string;
+          reserved_at?: string;
+          started_at?: string | null;
+          finished_at?: string | null;
+        };
+        Update: { state?: string; started_at?: string | null; finished_at?: string | null };
+        Relationships: [];
+      };
       mock_publish_jobs: {
         Row: {
           id: string;
@@ -1784,6 +1816,10 @@ export type Database = {
       cancel_mock_publish: {
         Args: { p_org: string; p_job: string; p_actor: string };
         Returns: boolean;
+      };
+      dispatch_due_founder_preview_publishes: {
+        Args: { p_org: string; p_limit?: number };
+        Returns: number;
       };
       dispatch_due_mock_publishes: { Args: { p_limit?: number }; Returns: number };
       approve_mock_media: {

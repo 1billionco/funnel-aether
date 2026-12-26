@@ -13,6 +13,8 @@ import {
   generatePilotImage,
 } from "@/lib/publishing/image-pilot";
 import { mockPublishingEnabled } from "@/lib/publishing/mock-mode";
+import { hostedPreviewAllowed, hostedPreviewConfig } from "@/lib/publishing/founder-preview";
+import { queueHostedImage, hostedImageConfigured } from "@/lib/publishing/hosted-image";
 
 const schema = z
   .object({
@@ -26,11 +28,15 @@ const schema = z
   .strict();
 
 export async function generatePersonalBrandImage(slug: string, raw: unknown) {
-  const unavailable = { ok: false, message: "Local personal-brand image pilot unavailable." };
-  if (!mockPublishingEnabled() || slug !== PILOT_SLUG) return unavailable;
+  const unavailable = { ok: false, message: "Personal-brand image preview unavailable." };
+  if ((!mockPublishingEnabled() && !hostedPreviewConfig()) || slug !== PILOT_SLUG)
+    return unavailable;
   const request = schema.safeParse(raw);
   if (!request.success) return unavailable;
-  const { org, db, user, role } = await requireOrg(slug);
+  const session = await requireOrg(slug);
+  const { org, db, user, role } = session;
+  const hosted = hostedPreviewAllowed(session);
+  if (!mockPublishingEnabled() && !hosted) return unavailable;
   if (
     org.slug !== PILOT_SLUG ||
     !org.is_demo ||
@@ -39,11 +45,15 @@ export async function generatePersonalBrandImage(slug: string, raw: unknown) {
     !can(org, "social_assets")
   )
     return unavailable;
-  if (imagePilotProvider() !== request.data.provider)
+  if (
+    hosted
+      ? request.data.provider !== "cloudflare" || !hostedImageConfigured()
+      : imagePilotProvider() !== request.data.provider
+  )
     return {
       ok: false,
       message:
-        "The selected image API is not configured. Enable the selected provider for one local trial.",
+        "The selected image API is not configured. The preview permits one explicitly approved Free trial.",
     };
   const { data: d, error } = await db
     .from("drafts")
@@ -71,6 +81,16 @@ export async function generatePersonalBrandImage(slug: string, raw: unknown) {
     .maybeSingle();
   const svc = createSupabaseServiceClient();
   if (brandError || !brand || !svc) return unavailable;
+  if (hosted)
+    return queueHostedImage(svc, {
+      orgId: org.id,
+      actor: user.id,
+      draftId: d.id,
+      brandId: d.brand_id,
+      updated: d.updated_at,
+      direction: request.data.direction,
+      alt: request.data.alt,
+    });
   try {
     await reservePilotAttempt();
   } catch {

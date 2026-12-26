@@ -81,7 +81,7 @@ export function MockMediaEditor({
       toast.show({ message: result.message, tone: result.ok ? "neutral" : "danger" });
       if (result.ok) router.refresh();
     } catch {
-      toast.show({ message: "Could not update the local image.", tone: "danger" });
+      toast.show({ message: "Could not update the preview image.", tone: "danger" });
     } finally {
       setBusy(false);
     }
@@ -93,7 +93,7 @@ export function MockMediaEditor({
     >
       <h3 className="font-medium">Mock image</h3>
       <p className="text-sm text-muted">
-        Local mock only. Upload a client-approved image; modifying it requires fresh approval.
+        Preview only. Upload a client-approved image; modifying it requires fresh approval.
       </p>
       <MockMediaPreview
         slug={slug}

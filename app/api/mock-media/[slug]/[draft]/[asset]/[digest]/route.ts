@@ -3,7 +3,10 @@ import { z } from "zod";
 import { requireOrg } from "@/lib/auth/session";
 import { can } from "@/lib/credits/plans";
 import { createSupabaseServiceClient } from "@/lib/db/service";
-import { mockPublishingEnabled } from "@/lib/publishing/mock-mode";
+import {
+  publishingPreviewConfigured,
+  publishingPreviewAllowed,
+} from "@/lib/publishing/founder-preview";
 
 const paramsSchema = z.object({
   slug: z.string().min(1).max(100),
@@ -18,10 +21,12 @@ export async function GET(
   _: Request,
   ctx: { params: Promise<{ slug: string; draft: string; asset: string; digest: string }> },
 ) {
-  if (!mockPublishingEnabled()) return notFound();
+  if (!publishingPreviewConfigured()) return notFound();
   const req = paramsSchema.safeParse(await ctx.params);
   if (!req.success) return notFound();
-  const { org, user } = await requireOrg(req.data.slug);
+  const session = await requireOrg(req.data.slug);
+  if (!publishingPreviewAllowed(session)) return notFound();
+  const { org, user } = session;
   if (!can(org, "social_assets")) return notFound();
   const svc = createSupabaseServiceClient();
   if (!svc) return notFound();

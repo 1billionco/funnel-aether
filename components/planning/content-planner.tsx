@@ -107,7 +107,7 @@ export function ContentPlanner({ context, brandId, studio }: Props) {
         className="rounded-card border border-line bg-surface p-4 text-sm break-words"
         aria-label="Planning basis"
       >
-        <h2 className="mb-2 font-medium">Local strategy simulation</h2>
+        <h2 className="mb-2 font-medium">Strategy simulation (not live posting)</h2>
         <p className="text-muted">
           This is a deterministic planning assistant, not a live AI model. No credits or paid
           provider calls are used to create the plan. Your plan stays on this page and is lost on

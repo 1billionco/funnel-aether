@@ -37,7 +37,7 @@ export function imagePilotEnabled(env: Env = process.env) {
 // One attempt for the entire local pilot, across concurrent requests/restarts.
 // Failed or ambiguous requests also consume the slot; never retry a paid request.
 export async function reservePilotAttempt(filename = localLimit()) {
-  const handle = await open(filename, "wx", 0o600);
+  const handle = await open(/*turbopackIgnore: true*/ filename, "wx", 0o600);
   try {
     await handle.writeFile(new Date().toISOString());
   } finally {
@@ -133,26 +133,7 @@ export async function generatePilotImage(
 ) {
   if (imagePilotProvider() !== provider)
     throw new Error("Image pilot disabled or provider mismatch.");
-  if (provider === "cloudflare") {
-    const form = new FormData();
-    form.set("prompt", prompt);
-    form.set("width", "1024");
-    form.set("height", "1024");
-    const account = process.env.AETHER_IMAGE_PILOT_CF_ACCOUNT_ID;
-    const response = await request(
-      "https://api.cloudflare.com/client/v4/accounts/" + account + "/ai/run/" + CLOUDFLARE_MODEL,
-      {
-        method: "POST",
-        headers: { Authorization: "Bearer " + process.env.AETHER_IMAGE_PILOT_CF_TOKEN },
-        body: form,
-        signal: AbortSignal.timeout(120_000),
-        redirect: "error",
-        cache: "no-store",
-      },
-    );
-    const result = cloudflareResponseSchema.parse(await readBoundedJson(response));
-    return prepareGeneratedImage(result.result.image);
-  }
+  if (provider === "cloudflare") return generateCloudflareImage(prompt, process.env, request);
   const response = await request("https://api.openai.com/v1/images/generations", {
     method: "POST",
     headers: {
@@ -174,4 +155,31 @@ export async function generatePilotImage(
   });
   const result = openAIResponseSchema.parse(await readBoundedJson(response));
   return prepareGeneratedImage(result.data[0].b64_json);
+}
+/** Only the configured Free account is supported; the caller must reserve first. */
+export async function generateCloudflareImage(prompt: string, env: Env, request = fetch) {
+  if (
+    env.AETHER_IMAGE_PILOT_CF_FREE_ONLY !== "1" ||
+    !/^[a-f0-9]{32}$/i.test(env.AETHER_IMAGE_PILOT_CF_ACCOUNT_ID ?? "") ||
+    !env.AETHER_IMAGE_PILOT_CF_TOKEN?.trim()
+  )
+    throw new Error("Cloudflare Free image provider is unavailable");
+  const form = new FormData();
+  form.set("prompt", prompt);
+  form.set("width", "1024");
+  form.set("height", "1024");
+  const account = env.AETHER_IMAGE_PILOT_CF_ACCOUNT_ID;
+  const response = await request(
+    "https://api.cloudflare.com/client/v4/accounts/" + account + "/ai/run/" + CLOUDFLARE_MODEL,
+    {
+      method: "POST",
+      headers: { Authorization: "Bearer " + env.AETHER_IMAGE_PILOT_CF_TOKEN },
+      body: form,
+      signal: AbortSignal.timeout(120_000),
+      redirect: "error",
+      cache: "no-store",
+    },
+  );
+  const result = cloudflareResponseSchema.parse(await readBoundedJson(response));
+  return prepareGeneratedImage(result.result.image);
 }

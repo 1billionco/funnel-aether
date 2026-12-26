@@ -15,3 +15,6 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+[functions."founder-image-background"]
+  external_node_modules = ["sharp"]

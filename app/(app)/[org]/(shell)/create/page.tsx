@@ -8,7 +8,7 @@ import { StateBlock } from "@/components/ui/misc";
 import { canEdit, requireOrg } from "@/lib/auth/session";
 import { getPrimaryBrand } from "@/lib/brands";
 import { can } from "@/lib/credits/plans";
-import { localPlanningEnabled } from "@/lib/planning/local-mode";
+import { planningPreviewAllowed, localPlanningEnabled } from "@/lib/planning/local-mode";
 import { draftsLeftToday, typicalEstimates } from "@/lib/credits/estimates";
 import { createSupabaseServiceClient } from "@/lib/db/service";
 import { templatesFor } from "@/lib/templates";
@@ -18,7 +18,8 @@ export const metadata: Metadata = { title: "Create" };
 export default async function CreatePage({ params, searchParams }: PageProps<"/[org]/create">) {
   const { org: slug } = await params;
   const sp = await searchParams;
-  const { org, db, role } = await requireOrg(slug);
+  const session = await requireOrg(slug);
+  const { org, db, role } = session;
   const brand = await getPrimaryBrand(db, org.id);
   if (!brand)
     return (
@@ -36,16 +37,27 @@ export default async function CreatePage({ params, searchParams }: PageProps<"/[
         title="Create"
         description="Describe what you need. The AI drafts it in your voice; you approve it in Review."
         actions={
-          localPlanningEnabled() &&
+          planningPreviewAllowed(session) &&
           org.status === "active" &&
           canEdit(role) &&
           can(org, "social_assets") ? (
             <Button asChild variant="outline">
-              <Link href={`/${slug}/plan`}>Plan a week (local test)</Link>
+              <Link href={`/${slug}/plan`}>
+                {localPlanningEnabled()
+                  ? "Plan a week (local test)"
+                  : "Plan a week (founder preview)"}
+              </Link>
             </Button>
           ) : null
         }
       />
+      {!localPlanningEnabled() && planningPreviewAllowed(session) ? (
+        <p className="mb-3 rounded-card border border-line bg-surface p-3 text-sm">
+          Private founder preview: plan and draft with synthetic text, attach or generate a
+          reviewable image, then simulate scheduling. No external posts or emails are part of this
+          test.
+        </p>
+      ) : null}
       <CreateStudio
         slug={slug}
         brandName={brand.name}

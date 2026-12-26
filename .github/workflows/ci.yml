@@ -48,7 +48,18 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - name: Authenticated desktop and mobile regression (isolated mock mode)
+        run: |
+          export AETHER_MOCK_PUBLISHING=1 AETHER_IMAGE_PILOT=0 RATE_LIMIT_BYPASS=1 E2E_BASE_URL=http://127.0.0.1:3100
+          pnpm dev --hostname 127.0.0.1 --port 3100 > /tmp/funnel-aether-e2e.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..100}; do
+            if curl -fsS http://127.0.0.1:3100/sign-in >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3100/sign-in >/dev/null
+          pnpm test:e2e --workers=2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

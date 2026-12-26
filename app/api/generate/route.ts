@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { shouldEscalate } from "@/lib/ai/router";
 import { asBrand } from "@/lib/brands";
 import { can } from "@/lib/credits/plans";
-import { localPlanningEnabled } from "@/lib/planning/local-mode";
+import { planningPreviewAllowed } from "@/lib/planning/local-mode";
 import { RESERVE_MESSAGES } from "@/lib/credits/ledger";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { createSupabaseServiceClient } from "@/lib/db/service";
@@ -72,7 +72,9 @@ export async function POST(request: NextRequest) {
   // a changed/deleted brand, expired entitlement or non-local provider.
   if (
     body.fromContentPlan &&
-    (!localPlanningEnabled() || org.status !== "active" || !can(org, "social_assets"))
+    (!planningPreviewAllowed({ org, user: auth.user, role: member.role }) ||
+      org.status !== "active" ||
+      !can(org, "social_assets"))
   )
     return json(403, {
       error: "planner_unavailable",
