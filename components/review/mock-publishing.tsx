@@ -17,6 +17,11 @@ import { MockMediaPreview } from "./mock-media";
 import type { DraftDetailData } from "./draft-detail";
 import { isMockChannel, mockPostText, utcScheduleInput } from "@/lib/publishing/mock-shared";
 
+// Prevent interaction with server-rendered controls before React attaches their handlers.
+const subscribeHydration = () => () => {};
+const clientHydrated = () => true;
+const serverHydrated = () => false;
+
 const formatUtc = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -53,15 +58,27 @@ export function MockPublishForm({ slug, draft }: { slug: string; draft: DraftDet
   const router = useRouter();
   const toast = useToast();
   const [when, setWhen] = React.useState("");
-  const [confirmed, setConfirmed] = React.useState(false);
+  const hydrated = React.useSyncExternalStore(subscribeHydration, clientHydrated, serverHydrated);
+  const [confirmationKey, setConfirmationKey] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
   const at = utcScheduleInput(when);
   const [loadedMedia, setLoadedMedia] = React.useState<string | null>(null);
   const mediaKey = JSON.stringify(draft.metadata.mock_media ?? null);
   const ready = draft.metadata.mock_media === undefined || loadedMedia === mediaKey;
+  const approvalKey = JSON.stringify([
+    slug,
+    draft.id,
+    draft.updated_at,
+    draft.channel,
+    draft.title,
+    draft.body,
+    draft.metadata,
+    at,
+  ]);
+  const confirmed = confirmationKey === approvalKey;
   const setMediaReady = (loaded: boolean) => {
     setLoadedMedia(loaded ? mediaKey : null);
-    if (!loaded) setConfirmed(false);
+    if (!loaded) setConfirmationKey(null);
   };
 
   if (
@@ -74,7 +91,7 @@ export function MockPublishForm({ slug, draft }: { slug: string; draft: DraftDet
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!at || !confirmed || pending || !ready) return;
+    if (!hydrated || !at || !confirmed || pending || !ready) return;
     setPending(true);
     try {
       const r = await approveAndScheduleMock(slug, {
@@ -89,7 +106,7 @@ export function MockPublishForm({ slug, draft }: { slug: string; draft: DraftDet
       });
       toast.show({ message: r.message, tone: r.ok ? "neutral" : "danger" });
       if (r.ok) {
-        setConfirmed(false);
+        setConfirmationKey(null);
         setWhen("");
         router.refresh();
       }
@@ -108,7 +125,7 @@ export function MockPublishForm({ slug, draft }: { slug: string; draft: DraftDet
     >
       <h3 className="font-medium">Test the publishing engine</h3>
       <p className="text-sm text-muted">
-        Local simulation only. No account connected and no real content will be posted.
+        Simulation only. No account connected and no real content will be posted.
       </p>
       <p className="text-sm">
         Destination: <strong>Mock {destination} account</strong>
@@ -128,10 +145,10 @@ export function MockPublishForm({ slug, draft }: { slug: string; draft: DraftDet
           type="datetime-local"
           required
           value={when}
-          disabled={pending}
+          disabled={!hydrated || pending}
           onChange={(e) => {
             setWhen(e.target.value);
-            setConfirmed(false);
+            setConfirmationKey(null);
           }}
         />
         {at ? (
@@ -144,13 +161,17 @@ export function MockPublishForm({ slug, draft }: { slug: string; draft: DraftDet
           className="mt-1 size-4 shrink-0"
           checked={confirmed}
           required
-          disabled={pending || !ready}
-          onChange={(e) => setConfirmed(e.target.checked)}
+          disabled={!hydrated || pending || !ready}
+          onChange={(e) => setConfirmationKey(e.target.checked ? approvalKey : null)}
         />
         I approve this exact text, attached image and alt text (if any), mock destination and UTC
         schedule for simulation.
       </label>
-      <Button type="submit" variant="approve" disabled={!at || !confirmed || pending || !ready}>
+      <Button
+        type="submit"
+        variant="approve"
+        disabled={!hydrated || !at || !confirmed || pending || !ready}
+      >
         {pending ? "Scheduling…" : "Approve & schedule mock delivery"}
       </Button>
     </form>

@@ -63,6 +63,7 @@ test("Review: exact mock scheduling requires approval, records the selected UTC 
   await expect(submit).toBeDisabled();
   const when = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
   await form.getByLabel("Schedule time (UTC)").fill(when);
+  await expect(form.getByText(/^Delivery time:/)).toBeVisible();
   await expect(submit).toBeDisabled();
   await form.getByRole("checkbox").check();
   await submit.click();

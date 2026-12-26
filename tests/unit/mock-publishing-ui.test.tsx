@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
+import { renderToString } from "react-dom/server";
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   show: vi.fn(),
@@ -67,6 +68,31 @@ describe("mock publishing UI", () => {
     expect(
       screen.queryByRole("form", { name: "Mock publishing confirmation" }),
     ).not.toBeInTheDocument();
+  });
+  it("keeps server-rendered scheduling controls disabled until hydration", () => {
+    const html = renderToString(<MockPublishForm slug="business" draft={draft} />);
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    expect(doc.querySelector('input[type="datetime-local"]')?.hasAttribute("disabled")).toBe(true);
+    expect(doc.querySelector('input[type="checkbox"]')?.hasAttribute("disabled")).toBe(true);
+    expect(doc.querySelector('button[type="submit"]')?.hasAttribute("disabled")).toBe(true);
+  });
+  it("requires fresh confirmation when the exact draft changes", () => {
+    const { rerender } = render(<MockPublishForm slug="business" draft={draft} />);
+    const button = screen.getByRole("button", { name: "Approve & schedule mock delivery" });
+    fireEvent.change(screen.getByLabelText("Schedule time (UTC)"), {
+      target: { value: "2027-01-01T11:30" },
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(button).toBeEnabled();
+    rerender(
+      <MockPublishForm
+        slug="business"
+        draft={{ ...draft, body: "Updated post", updated_at: "2026-12-25T10:01:00Z" }}
+      />,
+    );
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(button).toBeDisabled();
+    expect(mocks.schedule).not.toHaveBeenCalled();
   });
   it("requires explicit confirmation of exact preview and UTC time, resets on time change", async () => {
     render(<MockPublishForm slug="business" draft={draft} />);
