@@ -72,9 +72,9 @@ describe("mock publishing UI", () => {
   it("keeps server-rendered scheduling controls disabled until hydration", () => {
     const html = renderToString(<MockPublishForm slug="business" draft={draft} />);
     const doc = new DOMParser().parseFromString(html, "text/html");
-    expect(doc.querySelector('input[type="datetime-local"]')).toHaveAttribute("disabled");
-    expect(doc.querySelector('input[type="checkbox"]')).toHaveAttribute("disabled");
-    expect(doc.querySelector('button[type="submit"]')).toHaveAttribute("disabled");
+    expect(doc.querySelector('input[type="datetime-local"]')?.hasAttribute("disabled")).toBe(true);
+    expect(doc.querySelector('input[type="checkbox"]')?.hasAttribute("disabled")).toBe(true);
+    expect(doc.querySelector('button[type="submit"]')?.hasAttribute("disabled")).toBe(true);
   });
   it("requires fresh confirmation when the exact draft changes", () => {
     const { rerender } = render(<MockPublishForm slug="business" draft={draft} />);
