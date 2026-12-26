@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { PageHeader } from "@/components/app/coming-soon";
 import { CreateStudio } from "@/components/create/create-studio";
+import { Button } from "@/components/ui/button";
 import { StateBlock } from "@/components/ui/misc";
 import { canEdit, requireOrg } from "@/lib/auth/session";
 import { getPrimaryBrand } from "@/lib/brands";
+import { can } from "@/lib/credits/plans";
+import { localPlanningEnabled } from "@/lib/planning/local-mode";
 import { draftsLeftToday, typicalEstimates } from "@/lib/credits/estimates";
 import { createSupabaseServiceClient } from "@/lib/db/service";
 import { templatesFor } from "@/lib/templates";
@@ -31,6 +35,16 @@ export default async function CreatePage({ params, searchParams }: PageProps<"/[
       <PageHeader
         title="Create"
         description="Describe what you need. The AI drafts it in your voice; you approve it in Review."
+        actions={
+          localPlanningEnabled() &&
+          org.status === "active" &&
+          canEdit(role) &&
+          can(org, "social_assets") ? (
+            <Button asChild variant="outline">
+              <Link href={`/${slug}/plan`}>Plan a week (local test)</Link>
+            </Button>
+          ) : null
+        }
       />
       <CreateStudio
         slug={slug}

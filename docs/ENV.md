@@ -52,3 +52,21 @@ AETHER_MOCK_PUBLISHING=1 E2E_BASE_URL=http://127.0.0.1:3000 pnpm exec playwright
 ```
 
 Full isolated Supabase integration and signed-in desktop/mobile browser verification are required before any future staged deployment.
+
+### Local mock media (FA-MEDIA-001)
+
+With the existing mock-only publishing flag, owners/editors can attach an authorized
+PNG or JPEG (512 KB maximum, 2048 px per side) in Review. The server decodes and
+re-encodes a single PNG, removes metadata and keeps private immutable bytes, a
+digest and alt text. Replacing/removing an image returns the draft to pending and
+requires fresh approval; the exact image must load before mock scheduling.
+There is a maximum of ten attachment versions per local draft. Removed bytes remain private until draft deletion or local reset; removing an image is not physical erasure. Old jobs retain
+their immutable identity and fail closed if the draft changes.
+
+This tiny bounded bytea/server-action upload is a **disposable local-only
+exception**, not the production media architecture. A production asset workflow
+must instead use signed direct-to-private-storage quarantine uploads, validation
+and canonicalization, immutable storage objects, quota/lifecycle controls and
+separate staging security review. No social provider or external image API is
+connected. No external URLs are supported. The local test asset may be uploaded
+manually; it is not a real client graphic.

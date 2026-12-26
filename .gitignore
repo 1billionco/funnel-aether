@@ -49,3 +49,6 @@ next-env.d.ts
 supabase/.temp/
 supabase/.branches/
 .netlify/
+
+# Local image trial markers and backups
+.local-image-pilot*

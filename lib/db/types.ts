@@ -1786,6 +1786,41 @@ export type Database = {
         Returns: boolean;
       };
       dispatch_due_mock_publishes: { Args: { p_limit?: number }; Returns: number };
+      approve_mock_media: {
+        Args: {
+          p_org: string;
+          p_draft: string;
+          p_actor: string;
+          p_expected_updated_at: string;
+          p_title: string | null;
+          p_body: string;
+          p_metadata: Json;
+        };
+        Returns: boolean;
+      };
+      set_mock_media: {
+        Args: {
+          p_org: string;
+          p_draft: string;
+          p_actor: string;
+          p_expected_updated_at: string;
+          p_png: string | null;
+          p_width: number | null;
+          p_height: number | null;
+          p_alt: string | null;
+        };
+        Returns: boolean;
+      };
+      read_mock_media: {
+        Args: {
+          p_org: string;
+          p_actor: string;
+          p_draft: string;
+          p_asset: string;
+          p_digest: string;
+        };
+        Returns: string | null;
+      };
       schedule_mock_publish: {
         Args: {
           p_org: string;

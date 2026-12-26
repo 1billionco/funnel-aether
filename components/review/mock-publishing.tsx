@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
+import { MockMediaPreview } from "./mock-media";
 import type { DraftDetailData } from "./draft-detail";
 import { isMockChannel, mockPostText, utcScheduleInput } from "@/lib/publishing/mock-shared";
 
@@ -55,6 +56,13 @@ export function MockPublishForm({ slug, draft }: { slug: string; draft: DraftDet
   const [confirmed, setConfirmed] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   const at = utcScheduleInput(when);
+  const [loadedMedia, setLoadedMedia] = React.useState<string | null>(null);
+  const mediaKey = JSON.stringify(draft.metadata.mock_media ?? null);
+  const ready = draft.metadata.mock_media === undefined || loadedMedia === mediaKey;
+  const setMediaReady = (loaded: boolean) => {
+    setLoadedMedia(loaded ? mediaKey : null);
+    if (!loaded) setConfirmed(false);
+  };
 
   if (
     !isMockChannel(draft.channel) ||
@@ -66,7 +74,7 @@ export function MockPublishForm({ slug, draft }: { slug: string; draft: DraftDet
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!at || !confirmed || pending) return;
+    if (!at || !confirmed || pending || !ready) return;
     setPending(true);
     try {
       const r = await approveAndScheduleMock(slug, {
@@ -112,6 +120,7 @@ export function MockPublishForm({ slug, draft }: { slug: string; draft: DraftDet
       >
         {mockPostText(draft.body, draft.metadata.hashtags)}
       </p>
+      <MockMediaPreview slug={slug} draft={draft} onReady={setMediaReady} />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="mock-publish-time">Schedule time (UTC)</Label>
         <Input
@@ -135,12 +144,13 @@ export function MockPublishForm({ slug, draft }: { slug: string; draft: DraftDet
           className="mt-1 size-4 shrink-0"
           checked={confirmed}
           required
-          disabled={pending}
+          disabled={pending || !ready}
           onChange={(e) => setConfirmed(e.target.checked)}
         />
-        I approve this exact text, mock destination and UTC schedule for simulation.
+        I approve this exact text, attached image and alt text (if any), mock destination and UTC
+        schedule for simulation.
       </label>
-      <Button type="submit" variant="approve" disabled={!at || !confirmed || pending}>
+      <Button type="submit" variant="approve" disabled={!at || !confirmed || pending || !ready}>
         {pending ? "Scheduling…" : "Approve & schedule mock delivery"}
       </Button>
     </form>

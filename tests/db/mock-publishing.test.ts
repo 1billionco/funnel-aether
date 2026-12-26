@@ -199,3 +199,161 @@ describe("mock publishing integration", () => {
     });
   });
 });
+
+describe("mock media integration", () => {
+  it("stores a private image, invalidates approval, refuses cross-tenant reads and blocks stale scheduled media", async () => {
+    const sharp = (await import("sharp")).default;
+    const png = await sharp({
+      create: { width: 12, height: 8, channels: 3, background: "#193B55" },
+    })
+      .png()
+      .toBuffer();
+    const d = await draft(a);
+    const attachment = {
+      p_org: a.org.id,
+      p_draft: d.id,
+      p_actor: a.id,
+      p_expected_updated_at: d.updated_at,
+      p_png: png.toString("base64"),
+      p_width: 12,
+      p_height: 8,
+      p_alt: "Fictional reminder",
+    };
+    expect((await a.client.rpc("set_mock_media", attachment)).error).not.toBeNull();
+    expect((await db.rpc("set_mock_media", { ...attachment, p_actor: b.id })).data).toBe(false);
+    const results = await Promise.all([
+      db.rpc("set_mock_media", attachment),
+      db.rpc("set_mock_media", attachment),
+    ]);
+    expect(results.filter((r) => r.data === true)).toHaveLength(1);
+    const current = (await db.from("drafts").select().eq("id", d.id).single()).data!;
+    expect(current.status).toBe("pending");
+    expect(current.approved_by).toBeNull();
+    expect((await db.rpc("schedule_mock_publish", args(a, current))).error).not.toBeNull();
+    const ref = (current.metadata as { mock_media: { id: string; digest: string; alt: string } })
+      .mock_media;
+    expect(ref.alt).toBe("Fictional reminder");
+    const read = {
+      p_org: a.org.id,
+      p_actor: a.id,
+      p_draft: d.id,
+      p_asset: ref.id,
+      p_digest: ref.digest,
+    };
+    expect(Buffer.from((await db.rpc("read_mock_media", read)).data!, "base64")).toEqual(png);
+    expect((await db.rpc("read_mock_media", { ...read, p_actor: b.id })).data).toBeNull();
+    expect(
+      (await db.rpc("read_mock_media", { ...read, p_org: b.org.id, p_actor: b.id })).data,
+    ).toBeNull();
+    expect((await a.client.rpc("read_mock_media", read)).error).not.toBeNull();
+    expect(
+      (
+        await db
+          .from("drafts")
+          .update({ status: "approved", approved_at: new Date().toISOString(), approved_by: a.id })
+          .eq("id", d.id)
+      ).error,
+    ).not.toBeNull();
+    expect((await db.from("drafts").update({ metadata: {} }).eq("id", d.id)).error).not.toBeNull();
+    expect(
+      (
+        await db
+          .from("drafts")
+          .update({ metadata: { mock_media: { ...ref, alt: "Forged" } } })
+          .eq("id", d.id)
+      ).error,
+    ).not.toBeNull();
+    expect(
+      (
+        await db
+          .from("drafts")
+          .update({ metadata: { mock_media: { ...ref, digest: "0".repeat(64) } } })
+          .eq("id", d.id)
+      ).error,
+    ).not.toBeNull();
+    const approval = {
+      p_org: a.org.id,
+      p_actor: a.id,
+      p_draft: d.id,
+      p_expected_updated_at: current.updated_at,
+      p_title: current.title,
+      p_body: current.body,
+      p_metadata: current.metadata,
+    };
+    expect(
+      (await db.rpc("approve_mock_media", { ...approval, p_expected_updated_at: d.updated_at }))
+        .data,
+    ).toBe(false);
+    expect((await db.rpc("approve_mock_media", { ...approval, p_actor: b.id })).data).toBe(false);
+    expect(
+      (await db.from("memberships").insert({ org_id: a.org.id, user_id: b.id, role: "reviewer" }))
+        .error,
+    ).toBeNull();
+    expect(
+      (
+        await db.rpc("set_mock_media", {
+          ...attachment,
+          p_actor: b.id,
+          p_expected_updated_at: current.updated_at,
+        })
+      ).data,
+    ).toBe(false);
+    expect((await db.rpc("approve_mock_media", { ...approval, p_actor: b.id })).data).toBe(true);
+    const approved = (await db.from("drafts").select().eq("id", d.id).single()).data!;
+    expect(
+      (await db.rpc("schedule_mock_publish", { ...args(a, approved), p_metadata: {} })).error,
+    ).not.toBeNull();
+    const when = new Date(Date.now() + 4000).toISOString();
+    const scheduled = await db.rpc("schedule_mock_publish", args(a, approved, when));
+    expect(scheduled.error).toBeNull();
+    expect(
+      (
+        await db.rpc("set_mock_media", {
+          ...attachment,
+          p_expected_updated_at: approved.updated_at,
+          p_png: null,
+          p_alt: null,
+          p_width: null,
+          p_height: null,
+        })
+      ).data,
+    ).toBe(true);
+    expect((await db.rpc("read_mock_media", read)).data).toBeNull();
+    await waitUntilDue(when);
+    await db.rpc("dispatch_due_mock_publishes", { p_limit: 100 });
+    expect(await job(scheduled.data!)).toMatchObject({
+      status: "blocked",
+      blocked_reason: "approval_changed",
+      receipt: null,
+    });
+    const pending = (await db.from("drafts").select().eq("id", d.id).single()).data!;
+    expect(
+      (await db.rpc("set_mock_media", { ...attachment, p_expected_updated_at: pending.updated_at }))
+        .data,
+    ).toBe(true);
+    const attached = (await db.from("drafts").select().eq("id", d.id).single()).data!;
+    expect(
+      (
+        await db.rpc("approve_mock_media", {
+          ...approval,
+          p_actor: b.id,
+          p_expected_updated_at: attached.updated_at,
+          p_metadata: attached.metadata,
+        })
+      ).data,
+    ).toBe(true);
+    const reviewed = (await db.from("drafts").select().eq("id", d.id).single()).data!;
+    expect(
+      (await db.from("drafts").update({ approved_by: a.id }).eq("id", d.id)).error,
+    ).not.toBeNull();
+    const due = new Date(Date.now() + 4000).toISOString();
+    const successful = await db.rpc("schedule_mock_publish", args(a, reviewed, due));
+    expect(successful.error).toBeNull();
+    await waitUntilDue(due);
+    await db.rpc("dispatch_due_mock_publishes", { p_limit: 100 });
+    expect(await job(successful.data!)).toMatchObject({
+      status: "delivered_mock",
+      receipt: `mock:${successful.data}`,
+    });
+  }, 20000);
+});

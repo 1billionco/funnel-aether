@@ -49,7 +49,9 @@ export default async function ReviewPage({ params, searchParams }: PageProps<"/[
     getPrimaryBrand(db, org.id),
     db
       .from("drafts")
-      .select("id, type, channel, title, body, status, brand_match_score, flags, created_at")
+      .select(
+        "id, type, channel, title, body, status, brand_match_score, flags, created_at, mock_media:metadata->mock_media",
+      )
       .eq("org_id", org.id)
       .in("status", [...filter.statuses])
       .order("created_at", { ascending: false })
@@ -64,6 +66,7 @@ export default async function ReviewPage({ params, searchParams }: PageProps<"/[
     status: r.status,
     brand_match_score: r.brand_match_score,
     flagCount: Array.isArray(r.flags) ? r.flags.length : 0,
+    hasMockMedia: r.mock_media != null,
     created_at: r.created_at,
   }));
 

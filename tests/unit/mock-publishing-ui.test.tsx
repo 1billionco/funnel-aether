@@ -19,6 +19,11 @@ vi.mock("@/app/(app)/[org]/_actions/mock-publishing", () => ({
   approveAndScheduleMock: mocks.schedule,
   cancelMockDelivery: mocks.cancel,
 }));
+vi.mock("@/app/(app)/[org]/_actions/mock-media", () => ({
+  changeMockMedia: vi.fn(),
+  approveReviewedMockMedia: vi.fn(),
+}));
+import { MockMediaEditor } from "@/components/review/mock-media";
 import { MockPublishForm, MockPublishingCalendar } from "@/components/review/mock-publishing";
 import type { DraftDetailData } from "@/components/review/draft-detail";
 
@@ -95,6 +100,117 @@ describe("mock publishing UI", () => {
       }),
     );
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
+  });
+  it("requires the exact attached image to load before allowing confirmation", () => {
+    const media = {
+      id: draft.id,
+      digest: "a".repeat(64),
+      alt: "Fictional Hartley deadline reminder",
+      width: 12,
+      height: 8,
+    };
+    render(
+      <MockPublishForm
+        slug="business"
+        draft={{ ...draft, metadata: { ...draft.metadata, mock_media: media } }}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Approve & schedule mock delivery" });
+    fireEvent.change(screen.getByLabelText("Schedule time (UTC)"), {
+      target: { value: "2027-01-01T11:30" },
+    });
+    expect(screen.getByRole("checkbox")).toBeDisabled();
+    expect(button).toBeDisabled();
+    const image = screen.getByAltText(media.alt);
+    expect(image).toHaveAttribute(
+      "src",
+      `/api/mock-media/business/${draft.id}/${media.id}/${media.digest}`,
+    );
+    fireEvent.load(image);
+    expect(button).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(button).toBeEnabled();
+    fireEvent.error(image);
+    expect(button).toBeDisabled();
+  });
+  it("detects a decoded image that finished loading before hydration without weakening broken-image blocking", () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(12);
+    const height = vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(8);
+    const media = {
+      id: draft.id,
+      digest: "b".repeat(64),
+      alt: "Already decoded demo image",
+      width: 12,
+      height: 8,
+    };
+    try {
+      const { unmount } = render(
+        <MockPublishForm
+          slug="business"
+          draft={{ ...draft, metadata: { ...draft.metadata, mock_media: media } }}
+        />,
+      );
+      expect(screen.getByRole("checkbox")).toBeEnabled();
+      expect(
+        screen.getByRole("button", { name: "Approve & schedule mock delivery" }),
+      ).toBeDisabled();
+      unmount();
+      width.mockReturnValue(0);
+      height.mockReturnValue(0);
+      render(
+        <MockPublishForm
+          slug="business"
+          draft={{ ...draft, metadata: { ...draft.metadata, mock_media: media } }}
+        />,
+      );
+      expect(screen.getByRole("checkbox")).toBeDisabled();
+    } finally {
+      complete.mockRestore();
+      width.mockRestore();
+      height.mockRestore();
+    }
+  });
+  it("shows the exact media approval copy and blocks approval while text is unsaved", () => {
+    const media = {
+      id: draft.id,
+      digest: "a".repeat(64),
+      alt: "Demo visual",
+      width: 12,
+      height: 8,
+    };
+    const pending = {
+      ...draft,
+      status: "pending",
+      metadata: { ...draft.metadata, mock_media: media },
+    };
+    const { rerender } = render(
+      <MockMediaEditor
+        slug="business"
+        draft={pending}
+        canEdit={true}
+        canDecide={true}
+        unsaved={true}
+      />,
+    );
+    fireEvent.load(screen.getByAltText(media.alt));
+    expect(screen.getByLabelText("Exact draft text for media approval")).toHaveTextContent(
+      "Exact body #existing #new",
+    );
+    expect(screen.getByRole("button", { name: "Approve reviewed image & draft" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Save or discard");
+    rerender(
+      <MockMediaEditor
+        slug="business"
+        draft={pending}
+        canEdit={true}
+        canDecide={true}
+        unsaved={false}
+      />,
+    );
+    const confirmation = screen.getByLabelText("I reviewed this exact draft, image and alt text.");
+    fireEvent.click(confirmation);
+    expect(screen.getByRole("button", { name: "Approve reviewed image & draft" })).toBeEnabled();
   });
   it("distinguishes simulated receipt from actual posts and only permits queued cancellation", async () => {
     render(

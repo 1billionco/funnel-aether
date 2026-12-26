@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { shouldEscalate } from "@/lib/ai/router";
 import { asBrand } from "@/lib/brands";
+import { can } from "@/lib/credits/plans";
+import { localPlanningEnabled } from "@/lib/planning/local-mode";
 import { RESERVE_MESSAGES } from "@/lib/credits/ledger";
 import { createSupabaseServerClient } from "@/lib/db/server";
 import { createSupabaseServiceClient } from "@/lib/db/service";
@@ -64,6 +66,17 @@ export async function POST(request: NextRequest) {
     return json(403, {
       error: "forbidden",
       message: "Reviewers can approve drafts but not create them.",
+    });
+
+  // A prepared plan is a local-only suggestion, not authority to generate for
+  // a changed/deleted brand, expired entitlement or non-local provider.
+  if (
+    body.fromContentPlan &&
+    (!localPlanningEnabled() || org.status !== "active" || !can(org, "social_assets"))
+  )
+    return json(403, {
+      error: "planner_unavailable",
+      message: "This content plan is no longer available. Refresh the page to review your brief.",
     });
 
   if (!(await rateLimit("generateByUser", auth.user.id, svc))) {

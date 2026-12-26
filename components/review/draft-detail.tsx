@@ -50,6 +50,8 @@ import { formatCredits } from "@/lib/format";
 import { useGeneration } from "@/lib/hooks/use-generation";
 import { cn } from "@/lib/utils";
 import { MockPublishForm } from "./mock-publishing";
+import { MockMediaEditor } from "./mock-media";
+import type { MockMediaRef } from "@/lib/publishing/mock-media-ref";
 
 export interface DraftDetailData {
   id: string;
@@ -62,6 +64,7 @@ export interface DraftDetailData {
     subject?: string;
     preheader?: string;
     hashtags?: string[];
+    mock_media?: MockMediaRef;
     variants?: string[];
     selected_variant?: number;
     brief?: { goal: string; offer?: string; audience?: string; details?: string };
@@ -151,6 +154,10 @@ export function DraftDetail({
 
   const approve = React.useCallback(async () => {
     if (!decidable) return;
+    if (draft.metadata.mock_media !== undefined) {
+      toast.show({ message: "Review and approve the attached image below.", tone: "neutral" });
+      return;
+    }
     setPending("approve");
     const r = await approveDraft(slug, draft.id, editing && dirty ? editPayload() : undefined);
     setPending(null);
@@ -169,7 +176,17 @@ export function DraftDetail({
     onDecided?.();
     router.refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [decidable, slug, draft.id, editing, dirty, body, subject, preheader]);
+  }, [
+    decidable,
+    slug,
+    draft.id,
+    draft.metadata.mock_media,
+    editing,
+    dirty,
+    body,
+    subject,
+    preheader,
+  ]);
 
   const reject = async (reason: string) => {
     setPending("reject");
@@ -517,6 +534,15 @@ export function DraftDetail({
             <Bell /> Set reminder
           </Button>
         </form>
+      ) : null}
+      {mockPublishing ? (
+        <MockMediaEditor
+          slug={slug}
+          draft={draft}
+          canEdit={canEdit}
+          canDecide={canDecide}
+          unsaved={editing && dirty}
+        />
       ) : null}
       {mockPublishing && canDecide ? <MockPublishForm slug={slug} draft={draft} /> : null}
       {draft.scheduled_for ? (

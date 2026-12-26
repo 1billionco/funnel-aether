@@ -79,7 +79,13 @@ async function applyEdit(
     meta.subject !== (draft.metadata as Record<string, Json>)?.subject ||
     meta.preheader !== (draft.metadata as Record<string, Json>)?.preheader;
   if (!changed) return false;
-  await scoped.update("drafts", { body: edit.body, metadata: meta as JsonDoc }).eq("id", draft.id);
+  const { data: saved, error: saveError } = await scoped
+    .update("drafts", { body: edit.body, metadata: meta as JsonDoc })
+    .eq("id", draft.id)
+    .eq("updated_at", draft.updated_at)
+    .select("id")
+    .maybeSingle();
+  if (saveError || !saved) throw new Error("The draft changed. Refresh before editing.");
   await scoped.insert("draft_versions", {
     draft_id: draft.id,
     version: await nextVersion(scoped, draft.id),
@@ -135,6 +141,8 @@ export async function approveDraft(
     const draft = await loadDraft(scoped, id);
     if (!draft || !["pending", "partial"].includes(draft.status))
       return { ok: false, message: "This draft isn't waiting for approval." };
+    if (draft.metadata && typeof draft.metadata === "object" && "mock_media" in draft.metadata)
+      return { ok: false, message: "Open the draft and review its image before approving." };
     let edited = false;
     if (edit) {
       if (!CAN.edit(role))
@@ -147,14 +155,25 @@ export async function approveDraft(
     const humanEdited =
       edited ||
       ((versions as { source: string }[] | null) ?? []).some((v) => v.source === "human_edit");
-    await scoped
+    const checked = edited ? await loadDraft(scoped, id) : draft;
+    if (
+      !checked ||
+      (checked.metadata && typeof checked.metadata === "object" && "mock_media" in checked.metadata)
+    )
+      return { ok: false, message: "The draft changed; review it again." };
+    const { data: approved, error: approvalError } = await scoped
       .update("drafts", {
         status: "approved",
         approved_by: user.id,
         approved_at: new Date().toISOString(),
         error: null,
       })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("updated_at", checked.updated_at)
+      .select("id")
+      .maybeSingle();
+    if (approvalError || !approved)
+      return { ok: false, message: "The draft changed; review it again." };
     await scoped.insert("approval_events", { draft_id: id, actor: user.id, action: "approve" });
     await track(
       {
@@ -266,9 +285,14 @@ export async function chooseVariant(
     if (!draft || !variants[index] || !["pending", "partial"].includes(draft.status))
       return { ok: false, message: "That version isn't available." };
     const meta = { ...((draft.metadata as Record<string, Json>) ?? {}), selected_variant: index };
-    await scoped
+    const { data: chosen, error: chooseError } = await scoped
       .update("drafts", { body: variants[index]!, metadata: meta as JsonDoc })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("updated_at", draft.updated_at)
+      .select("id")
+      .maybeSingle();
+    if (chooseError || !chosen)
+      return { ok: false, message: "The draft changed. Refresh before editing." };
     await scoped.insert("approval_events", {
       draft_id: id,
       actor: user.id,
@@ -355,13 +379,22 @@ export async function bulkApprove(
     const { data } = await scoped.select("drafts", "*").in("id", valid).eq("status", "pending");
     const drafts = (data as DraftRow[] | null) ?? [];
     const lowRisk = drafts.filter(
-      (d) => (d.flags as unknown[]).length === 0 && (d.brand_match_score ?? 0) >= LOW_RISK_SCORE,
+      (d) =>
+        (d.flags as unknown[]).length === 0 &&
+        (d.brand_match_score ?? 0) >= LOW_RISK_SCORE &&
+        !(d.metadata && typeof d.metadata === "object" && "mock_media" in d.metadata),
     );
     const now = new Date().toISOString();
+    let approvedCount = 0;
     for (const d of lowRisk) {
-      await scoped
+      const { data: updated, error: updateError } = await scoped
         .update("drafts", { status: "approved", approved_by: user.id, approved_at: now })
-        .eq("id", d.id);
+        .eq("id", d.id)
+        .eq("updated_at", d.updated_at)
+        .select("id")
+        .maybeSingle();
+      if (updateError || !updated) continue;
+      approvedCount++;
       await scoped.insert("approval_events", {
         draft_id: d.id,
         actor: user.id,
@@ -378,14 +411,14 @@ export async function bulkApprove(
         svc,
       );
     }
-    if (lowRisk.length) await maybeFirstValue(svc, org.id);
+    if (approvedCount) await maybeFirstValue(svc, org.id);
     revalidatePath(`/${slug}`, "layout");
     return {
       ok: true,
-      approved: lowRisk.length,
-      skipped: valid.length - lowRisk.length,
+      approved: approvedCount,
+      skipped: valid.length - approvedCount,
       message:
-        `Approved ${lowRisk.length}. ${valid.length - lowRisk.length ? `${valid.length - lowRisk.length} need a closer look.` : ""}`.trim(),
+        `Approved ${approvedCount}. ${valid.length - approvedCount ? `${valid.length - approvedCount} need a closer look.` : ""}`.trim(),
     };
   } catch (e) {
     return failed(e);

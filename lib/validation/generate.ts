@@ -13,6 +13,7 @@ export const generateSchema = z
   .object({
     org: z.string().min(1).max(60),
     brandId: z.string().uuid().optional(),
+    fromContentPlan: z.literal(true).optional(),
     type: z.enum(Object.keys(OUTPUT_TYPES) as [OutputType, ...OutputType[]]),
     channel: z.enum(ALL_CHANNELS as [Channel, ...Channel[]]),
     variants: z.coerce.number().int().min(1).max(3).default(1),
@@ -24,6 +25,10 @@ export const generateSchema = z
       })
       .optional(),
     continueDraftId: z.string().uuid().optional(),
+  })
+  .refine((v) => !v.fromContentPlan || (!!v.brandId && v.type === "social_post"), {
+    message: "A planned social draft must identify its original brand.",
+    path: ["brandId"],
   })
   .refine((v) => OUTPUT_TYPES[v.type].channels.includes(v.channel), {
     message: "That channel doesn't fit this type of content.",

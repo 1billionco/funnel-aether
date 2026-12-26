@@ -29,6 +29,7 @@ export interface DraftListItem {
   status: string;
   brand_match_score: number | null;
   flagCount: number;
+  hasMockMedia?: boolean;
   created_at: string;
 }
 
@@ -54,7 +55,7 @@ function SwipeCard({
   };
   const start = React.useRef<{ x: number; y: number } | null>(null);
   const swiping = React.useRef(false);
-  const swipeable = item.status === "pending" || item.status === "partial";
+  const swipeable = !item.hasMockMedia && (item.status === "pending" || item.status === "partial");
 
   return (
     <div
@@ -132,6 +133,9 @@ function SwipeCard({
             </Badge>
           )}
         </span>
+        {item.hasMockMedia ? (
+          <span className="text-xs text-muted">Image requires individual review</span>
+        ) : null}
         <span className="line-clamp-1 font-medium">{item.title ?? "Untitled draft"}</span>
         <span className="line-clamp-2 text-sm text-muted">{item.excerpt}</span>
         <span className="flex items-center gap-2 text-xs">
@@ -178,7 +182,11 @@ export function ReviewWorkspace({
   );
   const index = selected ? items.findIndex((i) => i.id === selected.id) : -1;
   const lowRisk = items.filter(
-    (i) => i.status === "pending" && i.flagCount === 0 && (i.brand_match_score ?? 0) >= 70,
+    (i) =>
+      i.status === "pending" &&
+      !i.hasMockMedia &&
+      i.flagCount === 0 &&
+      (i.brand_match_score ?? 0) >= 70,
   );
 
   const goNext = React.useCallback(() => {
